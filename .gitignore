@@ -1,0 +1,6 @@
+node_modules/
+.wrangler/
+public/share.png
+public/favicon.ico
+public/favicon-32.png
+public/apple-touch-icon.png
