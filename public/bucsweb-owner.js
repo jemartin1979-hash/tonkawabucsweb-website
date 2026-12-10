@@ -17,7 +17,7 @@ const slug=()=>crypto.randomUUID().slice(0,12);
 let doc=null,owner=null,section='articles',sel=-1,dirty=false;
 const cleanToken=location.hash.slice(1);if(cleanToken)history.replaceState(null,'',location.pathname);
 const tabs={
- articles:['Articles',[['title','Headline'],['date','Article Date','date'],['sport','Sport Or Category','category'],['tag','Display Category'],['deck','Short Summary','textarea'],['headline','Optional Inside Headline'],['body','Article Body','textarea'],['link','Optional Button Link'],['action','Button Label'],['id','Article Link ID']]],
+ articles:['Articles',[['title','Headline'],['date','Article Date','date'],['publishedTime','Publication Time (Central, Optional)','time'],['sport','Sport Or Category','category'],['tag','Display Category'],['tags','Tags (Comma-Separated)'],['deck','Short Summary','textarea'],['headline','Optional Inside Headline'],['body','Article Body','textarea'],['link','Optional Button Link'],['action','Button Label'],['id','Article Link ID']]],
  games:['Game Schedules',[['title','Matchup Or Event'],['date','Date','date'],['sport','Sport','sport'],['time','Time Or Status'],['place','Venue Or Home / Away'],['label','Optional Display Date'],['url','Optional Event Link'],['sourceLabel','Event Link Label'],['id','Event ID']]],
  brackets:['Brackets',[['title','Bracket Title'],['category','Sport Or Category'],['intro','Short Description'],['image','Bracket Image URL'],['alt','Image Description For Screen Readers'],['host','Host Link (If No BucsWeb Bracket)'],['id','Bracket ID']]],
  navigation:['Menus',[['label','Menu Label'],['link','Destination Link'],['group','Menu Group']]],
@@ -99,6 +99,7 @@ function render(){
   if(sel<0||sel>=rows.length)sel=0;
   const rowSelect=field(shell,'row','Choose An Entry',String(sel),'select',rows.map((r,i)=>[String(i),display(r)]));rowSelect.onchange=()=>{sel=Number(rowSelect.value);render()};
   const row=rows[sel],g=div(shell,'grid');
+  if(section==='articles')add(shell,'p','Tags control where articles appear. Examples: Football, Basketball, Highlight, Spotlight. Use commas between tags.').className='muted';
   if(section==='articles'||section==='pages')add(shell,'p','Use blank lines for paragraphs and ## for headings. To place an image, add a line like ![Description](https://example.com/photo.jpg).').className='muted';
   if(section==='pages')add(shell,'p','To place this page in a menu, add a destination such as #page/'+row.id+' under Menus.').className='muted';
   if(section==='navigation')add(shell,'p','Use Main for the top bar, or enter a group name such as Features. Sports are managed under Sports & Coaches.').className='muted';
@@ -108,9 +109,9 @@ function render(){
     ...doc.data.teams.map(t=>[t.id,t.name]),
    ]:[];
    if(opts.length&&row[key]&&!opts.some(([v])=>v===row[key]))opts.push([row[key],row[key]]);
-   const element=field(g,key,label,row[key],opts.length?'select':kind,opts,kind==='textarea');
+   const element=field(g,key,label,key==='tags'?(row.tags??[]).map(t=>t.split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ')).join(', '):row[key],opts.length?'select':kind,opts,kind==='textarea');
    if(kind==='number'){element.min='0';element.max='999';element.step='1';}
-   element.oninput=()=>{row[key]=kind==='number'?(element.value===''?null:Number(element.value)):element.value;
+   element.oninput=()=>{row[key]=key==='tags'?[...new Set(element.value.split(',').map(v=>v.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')).filter(Boolean))]:kind==='number'?(element.value===''?null:Number(element.value)):element.value;
     if(section==='games'&&key==='date'){row.label='';row.ts=row.date;}
     dirty=true;document.getElementById('publish').disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Use Save To Site Preview when ready.';rowSelect.options[sel].textContent=display(row);};
   }

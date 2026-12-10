@@ -33,7 +33,7 @@ function allowedLink(v){if(!v)return true;if(typeof v!=='string'||v.length>1500|
 }
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 const sheetFields={
- articles:['id','sport','tag','title','deck','headline','body','link','action','date'],
+ articles:['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags'],
  games:['id','sport','date','label','time','ts','title','place','url','sourceLabel'],
  navigation:['label','link','group'],
  teams:['id','name','group','coach'],
@@ -56,11 +56,13 @@ function validate(data){
   for(let i=0;i<rows.length;i++){
    const row=rows[i], prefix=sheet+' row '+(i+1)+': ';
    if(!row||Array.isArray(row)!==(fields[0]==='0')||typeof row!=='object'||Object.keys(row).some(k=>!fields.includes(k)))return prefix+'Unexpected field.';
-   for(const [k,v] of Object.entries(row))if(v!==null&&((typeof v==='string'&&v.length>(k==='body'?24000:1500))||!['string','number'].includes(typeof v)||(typeof v==='number'&&(!Number.isInteger(v)||v<0||v>999))))return prefix+'Invalid field.';
+   for(const [k,v] of Object.entries(row))if(!(sheet==='articles'&&k==='tags')&&v!==null&&((typeof v==='string'&&v.length>(k==='body'?24000:1500))||!['string','number'].includes(typeof v)||(typeof v==='number'&&(!Number.isInteger(v)||v<0||v>999))))return prefix+'Invalid field.';
    const req=sheet==='articles'?['id','title','body']:sheet==='games'?['id','sport','date','time','title']:sheet==='teams'?['id','name','group']:sheet==='navigation'?['label','link']:(sheet==='pages'||sheet==='brackets')?['id','title']:sheet==='scores'?['0','1','2']:['0','2'];
    if(req.some(k=>typeof row[k]!=='string'||!row[k].trim()))return prefix+'Fill in '+req.join(', ')+'.';
    if(fields.includes('id')){if(!slug(row.id)||ids.has(row.id))return prefix+'IDs must be unique lowercase letters, numbers, or hyphens.';ids.add(row.id)}
    if(!allowedLink(row.link)||!allowedLink(row.url)||!allowedLink(row.host)||row.image&&!(/^\/media\/[a-z0-9/_.-]+$/i.test(row.image)&&!row.image.includes('..')||/^https:\/\//i.test(row.image)&&allowedLink(row.image)))return prefix+'Invalid link. Use an HTTPS URL or a site anchor.';
+   if(sheet==='articles'&&row.tags!==undefined&&(!Array.isArray(row.tags)||row.tags.length>12||row.tags.some(t=>!slug(t))||new Set(row.tags).size!==row.tags.length))return prefix+'Use up to 12 unique tags.';
+   if(sheet==='articles'&&row.publishedTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.publishedTime))return prefix+'Enter a valid publication time.';
    if(sheet==='articles'&&!validDate(row.date))return prefix+'Enter the article date.';
    if(sheet==='games'&&(!validDate(row.date)||!sportIds.has(row.sport)||row.ts&&!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2})?$/.test(row.ts)))return prefix+'Choose a valid date and sport.';
    if(fields[0]==='0'&&sheet!=='scores'&&!validDate(row[0]))return prefix+'Invalid date.';
