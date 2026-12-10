@@ -1,0 +1,167 @@
+import seed from './bucsweb-content.json';
+const ACTIVATION={"proof":"b8020d0c70b2272617b7fd7b684af70ff3183eb821cb5c4fbac06c06c417e29e","tokenHash":"eae5578480158e455b9f2780cfcb3447877ba58b498e3630d6f7887e2ce456ff"};
+const OWNER='bucsweb', EMAIL='tonkawabucsweb@gmail.com';
+const ROUTES='/api/bucsweb/';
+const encoder=new TextEncoder(), maxSize=700000;
+const asHex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
+const random=(len=32)=>asHex(crypto.getRandomValues(new Uint8Array(len)));
+const digest=async s=>asHex(await crypto.subtle.digest('SHA-256',encoder.encode(s)));
+const same=(a,b)=>{if(typeof a!=='string'||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0};
+async function password(p,salt){
+ let material=encoder.encode(p);
+ for(let i=0;i<6;i++){
+  const key=await crypto.subtle.importKey('raw',material,'PBKDF2',false,['deriveBits']);
+  material=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:encoder.encode(salt+':bucsweb-1:'+i),iterations:100000},key,256);
+ }
+ return asHex(material);
+}
+const security={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'};
+const json=(body,status=200,headers={})=>Response.json(body,{status,headers:{...security,...headers}});
+const fail=(message,status=400)=>json({error:message},status);
+const cookie=(token,seconds=28800)=>'__Host-bucsweb='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+seconds;
+const validPassword=p=>typeof p==='string'&&p.length>=16&&p.length<=128;
+const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+const noWrite=['GET','HEAD'];
+let fallback={};
+try { fallback=seed; } catch {}
+const contentJs=data=>new Response('globalThis.BUCS_DATA='+JSON.stringify(data).replaceAll('<','\\u003c').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029')+';',{headers:{...security,'Content-Type':'application/javascript; charset=utf-8','Cross-Origin-Resource-Policy':'same-origin'}});
+const slug=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9-]{0,79}$/.test(v)&&!['constructor','prototype','__proto__'].includes(v);
+function allowedLink(v){if(!v)return true;if(typeof v!=='string'||v.length>1500||/[\s"'<>\x00-\x1f]/.test(v))return false;
+ if(/^#[a-z0-9/-]+$/i.test(v))return true;
+ if(/^mailto:[\w.+-]+@[\w.-]+$/i.test(v))return true;
+ try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password&&!/(^|\.)ossaa(?:\.com|\.net|\.org)$/i.test(u.hostname)&&!/(^|[/?=])ossaa(?:[/?&#=]|$)/i.test(v)}catch{return false}
+}
+const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+const sheetFields={
+ articles:['id','sport','tag','title','deck','headline','body','link','action','date'],
+ games:['id','sport','date','label','time','ts','title','place','url','sourceLabel'],
+ navigation:['label','link','group'],
+ teams:['id','name','group','coach'],
+ football:['0','1','2','3','4','5','6'],
+ softball:['0','1','2','3','4'],
+ boysCrossCountry:['0','1','2','3'],
+ girlsCrossCountry:['0','1','2','3'],
+ boysWrestling:['0','1','2','3'],
+ girlsWrestling:['0','1','2','3'],
+ scores:['0','1','2'],
+ pages:['id','title','intro','body','link','action'],
+ brackets:['id','title','intro','category','alt','image','host']
+};
+function validate(data){
+ if(!data||Object.getPrototypeOf(data)!==Object.prototype||JSON.stringify(data).length>maxSize) return 'Invalid or oversized site content.';
+ const sportIds=new Set((Array.isArray(data.teams)?data.teams:[]).map(t=>t?.id));
+ for(const [sheet,fields] of Object.entries(sheetFields)){
+  const rows=data[sheet], ids=new Set();
+  if(!Array.isArray(rows)||rows.length>1000)return 'Invalid list: '+sheet;
+  for(let i=0;i<rows.length;i++){
+   const row=rows[i], prefix=sheet+' row '+(i+1)+': ';
+   if(!row||Array.isArray(row)!==(fields[0]==='0')||typeof row!=='object'||Object.keys(row).some(k=>!fields.includes(k)))return prefix+'Unexpected field.';
+   for(const [k,v] of Object.entries(row))if(v!==null&&((typeof v==='string'&&v.length>(k==='body'?24000:1500))||!['string','number'].includes(typeof v)||(typeof v==='number'&&(!Number.isInteger(v)||v<0||v>999))))return prefix+'Invalid field.';
+   const req=sheet==='articles'?['id','title','body']:sheet==='games'?['id','sport','date','time','title']:sheet==='teams'?['id','name','group']:sheet==='navigation'?['label','link']:(sheet==='pages'||sheet==='brackets')?['id','title']:sheet==='scores'?['0','1','2']:['0','2'];
+   if(req.some(k=>typeof row[k]!=='string'||!row[k].trim()))return prefix+'Fill in '+req.join(', ')+'.';
+   if(fields.includes('id')){if(!slug(row.id)||ids.has(row.id))return prefix+'IDs must be unique lowercase letters, numbers, or hyphens.';ids.add(row.id)}
+   if(!allowedLink(row.link)||!allowedLink(row.url)||!allowedLink(row.host)||row.image&&!(/^\/media\/[a-z0-9/_.-]+$/i.test(row.image)&&!row.image.includes('..')||/^https:\/\//i.test(row.image)&&allowedLink(row.image)))return prefix+'Invalid link. Use an HTTPS URL or a site anchor.';
+   if(sheet==='articles'&&!validDate(row.date))return prefix+'Enter the article date.';
+   if(sheet==='games'&&(!validDate(row.date)||!sportIds.has(row.sport)||row.ts&&!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2})?$/.test(row.ts)))return prefix+'Choose a valid date and sport.';
+   if(fields[0]==='0'&&sheet!=='scores'&&!validDate(row[0]))return prefix+'Invalid date.';
+  }
+ }
+ if(Object.keys(data).some(k=>!Object.hasOwn(sheetFields,k)))return 'Unknown content section.';
+ return '';
+}
+export default {async fetch(req,env){
+ const u=new URL(req.url), p=u.pathname;
+ if(!(p.startsWith(ROUTES)||['/admin','/admin/','/admin.html','/bucsweb-editor','/bucsweb-editor.html'].includes(p)))return env.ASSETS.fetch(req);
+ if(u.hostname!=='tonkawabucsweb.com'&&u.hostname!=='www.tonkawabucsweb.com'&&u.hostname!=='localhost'&&u.hostname!=='127.0.0.1')return fail('Not found.',404);
+ if (p==='/admin.html'||p==='/admin/'||p==='/bucsweb-editor'||p==='/bucsweb-editor.html')return Response.redirect(u.origin+'/admin',308);
+ if (p==='/admin'&&req.method==='GET'){
+  const response=await env.ASSETS.fetch(new Request(u.origin+'/bucsweb-editor'));
+  const headers=new Headers(response.headers);for(const [k,v] of Object.entries(security))headers.set(k,v);
+  headers.set('Content-Security-Policy',"default-src 'none'; connect-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  return new Response(response.body,{status:response.status,headers});
+ }
+ if(!p.startsWith(ROUTES))return fail('Not found.',404);
+ if(!noWrite.includes(req.method)&&(req.headers.get('Origin')!==u.origin||req.headers.get('Sec-Fetch-Site')==='cross-site'||!req.headers.get('Content-Type')?.startsWith('application/json')))return fail('Invalid request origin.',403);
+ try{return await env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch(req)}
+ catch(e){console.error('BucsWeb editor operation failed:',e?.name);return p.endsWith('/content.js')?contentJs(fallback):fail('The editor is temporarily unavailable.',503)}
+}};
+export class BucsWebEditor {
+ constructor(ctx){this.ctx=ctx;this.db=ctx.storage}
+ async fetch(req){
+  const now=Date.now(),url=new URL(req.url),action=url.pathname.slice(ROUTES.length);
+  if(req.method==='GET'&&action==='content.js')return contentJs((await this.db.get('site'))?.data??fallback);
+  const account=await this.db.get('owner');
+  const sessionId=(req.headers.get('Cookie')??'').match(/(?:^|;\s*)__Host-bucsweb=([a-f0-9]{64})(?:;|$)/)?.[1];
+  const sessionKey=sessionId?'session:'+await digest(sessionId):'';
+  const session=sessionKey?await this.db.get(sessionKey):null;
+  const signed=account&&session?.expiry>now&&session.epoch===account.epoch;
+  if(req.method==='GET'&&action==='session')return json({signedIn:!!signed,setup:!account,...(signed?{username:OWNER,email:account.email}:{})});
+  if(req.method==='GET'&&action==='site'&&signed){const doc=await this.db.get('site');return json(doc??{version:0,data:fallback});}
+  if(req.method!=='POST')return fail(signed?'Not found.':'Please sign in.',signed?404:401);
+  const limit=action==='save'?maxSize+10000:8000;
+  if(!req.body||Number(req.headers.get('Content-Length')??0)>limit)return fail('Request too large.',413);
+  const reader=req.body.getReader();const chunks=[];let n=0;
+  while(true){const {value,done}=await reader.read();if(done)break;n+=value.length;if(n>limit){await reader.cancel();return fail('Request too large.',413)}chunks.push(value);}
+  const bytes=new Uint8Array(n);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length}
+  let b;try{b=JSON.parse(new TextDecoder().decode(bytes));if(!b||typeof b!=='object')throw Error()}catch{return fail('Invalid request.')}
+  if(['setup','login'].includes(action)){
+   if(action==='setup'&&(account||typeof b.token!=='string'||!/^[a-zA-Z0-9_-]{43}$/.test(b.token)||!same(await digest(b.token),ACTIVATION.tokenHash)))return fail(account?'The owner account is already activated.':'Activation link is invalid.',account?409:403);
+   if(!await this.db.getAlarm())await this.db.setAlarm(now+3600000);
+   const ip=await digest(req.headers.get('CF-Connecting-IP')??'local');
+   for(const [key,max] of [['rate:'+ip,10],['rate:all',55]]){
+    const old=await this.db.get(key);const bucket=old?.until>now?old:{count:0,until:now+900000};
+    if(bucket.count>=max)return fail('Too many attempts. Try again in 15 minutes.',429);
+    bucket.count++; await this.db.put(key,bucket);
+   }
+   if(action==='setup'){
+    const {token,temporary,newPassword}=b;
+    if(account)return fail('The owner account is already activated.',409);
+    if(typeof token!=='string'||!/^[a-zA-Z0-9_-]{43}$/.test(token)||!same(await digest(token),ACTIVATION.tokenHash))return fail('Activation link is invalid.',403);
+    if(typeof temporary!=='string'||temporary.length>128||!same(await digest(token+'\0'+temporary),ACTIVATION.proof))return fail('Temporary password is incorrect.',401);
+    if(!validPassword(newPassword)||newPassword===temporary)return fail('Choose a different password of 16–128 characters.');
+    const salt=random(16), hash=await password(newPassword,salt);
+    return this.ctx.blockConcurrencyWhile(async()=>{if(await this.db.get('owner'))return fail('The owner account is already activated.',409);const owner={salt,hash,email:EMAIL,epoch:1};await this.db.put('owner',owner);return this.start(owner,now)});
+   }
+   const identifier=String(b.identifier??'').trim().toLowerCase();
+   const value=typeof b.password==='string'&&b.password.length<=128?b.password:'';
+   const hash=await password(value,account?.salt??'bucsweb-no-account');
+   if(!account||!same(hash,account.hash)||!(identifier===OWNER||identifier===account.email.toLowerCase()))return fail('Username, email, or password is incorrect.',401);
+   return this.start(account,now);
+  }
+  if(!signed)return fail('Please sign in.',401);
+  if(action==='logout'){await this.db.delete(sessionKey);return json({ok:true},200,{'Set-Cookie':cookie('',0)})}
+  if(action==='account'){
+   if(typeof b.current!=='string'||b.current.length>128||!same(await password(b.current,account.salt),account.hash))return fail('Current password is incorrect.',401);
+   const email=typeof b.email==='string'?b.email.trim():account.email;
+   if(!validEmail(email))return fail('Enter a valid email.');
+   if(b.newPassword&&(!validPassword(b.newPassword)||b.newPassword===b.current))return fail('Choose a different password of 16–128 characters.');
+   const salt=b.newPassword?random(16):account.salt,hash=b.newPassword?await password(b.newPassword,salt):account.hash;
+   return this.ctx.blockConcurrencyWhile(async()=>{if((await this.db.get('owner')).epoch!==account.epoch)return fail('Account changed in another tab.',409);const updated={email,salt,hash,epoch:account.epoch+1};await this.db.put('owner',updated);return this.start(updated,now)});
+  }
+  if(action==='save'){
+   const invalid=validate(b.data);if(invalid)return fail(invalid);
+   return this.ctx.blockConcurrencyWhile(async()=>{const prev=await this.db.get('site'),version=prev?.version??0;
+    if(b.version!==version)return fail('This content was edited in another tab. Export your work before reloading.',409);
+    const doc={version:version+1,data:b.data,savedAt:new Date().toISOString()};
+    if(prev)await this.db.put('revision:'+String(version%5),prev);
+    await this.db.put('site',doc);return json(doc);
+   });
+  }
+  return fail('Not found.',404);
+ }
+ async start(owner,now){
+  const token=random();await this.db.put('session:'+await digest(token),{epoch:owner.epoch,expiry:now+28800000});
+  if(!await this.db.getAlarm())await this.db.setAlarm(now+3600000);
+  return json({ok:true,email:owner.email,username:OWNER},200,{'Set-Cookie':cookie(token)});
+ }
+ async alarm(){
+  const now=Date.now();let future=false;
+  for(const [prefix,key] of [['session:','expiry'],['rate:','until']]){
+   let startAfter;while(true){const page=await this.db.list({prefix,limit:1000,...(startAfter?{startAfter}:{})});if(!page.size)break;
+    const remove=[];for(const [id,v] of page){startAfter=id;if(v[key]<=now)remove.push(id);else future=true}
+    for(let i=0;i<remove.length;i+=100)await this.db.delete(remove.slice(i,i+100));if(page.size<1000)break;
+   }
+  }
+  if(future)await this.db.setAlarm(now+3600000);
+ }
+}
