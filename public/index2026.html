@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="bucsweb-preview" content="2026-12-10-preview-v4">
+<meta name="bucsweb-preview" content="2026-12-10-preview-v5">
 <meta name="theme-color" content="#121110">
 <title>Tonkawa BucsWeb | Site Preview</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -80,6 +80,8 @@ const football2026=[
  ['2026-12-04','Dec. 4','Vs. Pawhuska','State Semifinal · Cushing',22,29]
 ];
 const footballTable=(rows=football2026,summary=true)=>'<section aria-label="2026 Football Schedule And Results">'+(summary?'<div class="section-intro"><p class="kicker">Completed Season</p><h2>2026 Football Schedule &amp; Results</h2><p><strong>11–2 Overall · 6–1 District · State Semifinalist</strong><br>Head Coach: Trenton Harmon. Scores list Tonkawa first.</p></div>':'')+(rows.length?rows.map(([date,label,op,stage,forBucs,against,time])=>'<article class="card event"><time datetime="'+date+'">'+label+', 2026</time><div><h3>'+op+'</h3><p>'+stage+'</p></div><strong class="score-outcome">'+(forBucs==null?time:(forBucs>against?'W':'L')+' '+forBucs+'–'+against)+'</strong></article>').join(''):blank('No Football Game On This Date','Clear the date filter to see the whole season.'))+'<p class="fine">Source: Tonkawa’s association schedule and BucsWeb playoff records.</p></section>';
+const boysCrossCountry2026=[["2026-08-15","Aug. 15","Enid","9:00 a.m. CT"],["2026-08-22","Aug. 22","Alva","8:00 a.m. CT"],["2026-09-05","Sept. 5","Watonga","8:00 a.m. CT"],["2026-09-10","Sept. 10","Tonkawa","10:00 a.m. CT"],["2026-09-19","Sept. 19","Carl Albert Pre-State","9:00 a.m. CT"],["2026-10-01","Oct. 1","OBU","4:00 p.m. CT"],["2026-10-10","Oct. 10","Stroud","9:00 a.m. CT"],["2026-10-17","Oct. 17","OSSAA Regional Tournament","10:00 a.m. CT"]];
+const crossCountryTable=(rows=boysCrossCountry2026)=>'<section aria-label="2026 Boys Cross Country Schedule"><div class="section-intro"><p class="kicker">Completed Season</p><h2>2026 Boys Cross Country Schedule</h2><p>Eight meets were listed. Results were not included in the supplied schedule.</p></div>'+(rows.length?rows.map(([date,label,meet,time])=>'<article class="card event"><time datetime="'+date+'">'+label+', 2026</time><div><h3>'+meet+'</h3><p>Meet</p></div><strong class="score-outcome">'+time+'</strong></article>').join(''):blank('No Meet On This Date','Clear the date filter to see the whole season.'))+'</section>';
 const scores=[
  ['Dec. 4, 2026','State Semifinal','Pawhuska 29, Tonkawa 22'],
  ['Nov. 20, 2026','Quarterfinal','Tonkawa 52, Pocola 28'],
@@ -112,6 +114,7 @@ function schedule(start=''){
 }
 function filter(){
  const s=document.getElementById('filter-sport').value,d=document.getElementById('filter-date').value;
+ if(s==='cross-country'){document.getElementById('event-results').innerHTML=crossCountryTable(boysCrossCountry2026.filter(row=>!d||row[0]===d));return;}
  if(s==='football'){document.getElementById('event-results').innerHTML=footballTable(football2026.filter(row=>!d||row[0]===d));return;}
  const list=allFixtures.filter(e=>(!s||e.sport===s)&&(!d||e.date===d));
  document.getElementById('event-results').innerHTML=(s==='baseball'?baseballNote():'')+(list.length?('<p class="result">'+list.length+' '+(list.length===1?'Game':'Games')+'</p>'+list.map(event).join('')):blank('No Games In This Preview Match','Try clearing the filters or check the official school calendar.'));
@@ -122,7 +125,7 @@ function sport(id){
  const by=stories.filter(s=>s.sport===id||(id.endsWith('-basketball')&&s.sport==='basketball'));
  return intro('Tonkawa Athletics',name,'Schedules, scores, and BucsWeb coverage for '+name.toLowerCase()+'.')+
  '<div class="actions">'+btn('#schedule/'+id,'Filter Schedules')+btn(ASSOCIATION,'OSSAA Season Schedules',true)+btn(SCHOOL,'School Athletics',true)+'</div>'+
- (id.endsWith('-basketball')?tournamentNote():id==='baseball'?baseballNote():'')+(id==='football'?'<div class="note">'+footballTable()+'</div>':'<div class="sec-head"><h2>Game Schedule</h2></div>'+(relevant.length?relevant.map(event).join(''):blank('Schedule Coverage','No games are loaded for this sport in the preview yet. Use the official schedules above.')))+
+ (id.endsWith('-basketball')?tournamentNote():id==='baseball'?baseballNote():'')+(id==='cross-country'?'<div class="note">'+crossCountryTable()+'</div>':id==='football'?'<div class="note">'+footballTable()+'</div>':'<div class="sec-head"><h2>Game Schedule</h2></div>'+(relevant.length?relevant.map(event).join(''):blank('Schedule Coverage','No games are loaded for this sport in the preview yet. Use the official schedules above.')))+
  '<div class="sec-head"><h2>Related Coverage</h2></div>'+(by.length?grid(by.map(storyCard)):'<p class="fine">No articles are loaded for this sport yet.</p>');
 }
 function brackets(){
