@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="bucsweb-preview" content="2026-12-10-preview-v1">
+<meta name="bucsweb-preview" content="2026-12-10-preview-v2">
 <meta name="theme-color" content="#121110">
 <title>Tonkawa BucsWeb | Site Preview</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -77,6 +77,7 @@ const storyCard=s=>card(s.tag,s.title,s.deck,'#story/'+s.id);
 const sportCard=([id,name])=>'<a class="card sport" href="#sport/'+id+'"><h3>'+name+'</h3><small>Open Sport Coverage →</small></a>';
 const game=e=>'<div class="game"><time datetime="'+e.ts+'">'+e.time+'</time><div><strong>'+e.title+'</strong><small>'+sports[e.sport]+'</small></div></div>';
 const event=e=>'<article class="card event"><time datetime="'+e.ts+'">'+e.label+'<br>'+e.time+'</time><div><h3>'+e.title+'</h3><p>'+sports[e.sport]+' · '+e.place+'</p></div>'+src(e.url,'Host Bracket')+'</article>';
+const tournamentNote=()=>'<aside class="note" aria-label="Tournament Schedule Note"><p class="kicker">Garber Tournament • Thursday, Dec. 10</p><p><strong>Boys vs. Hooker: 2:00 p.m. CT · Girls vs. Ripley: 3:20 p.m. CT.</strong> Both games are at Garber High School. Use the host bracket for tournament times; the girls’ season schedule lists 1:00 p.m. as a placeholder.</p>'+src(HOST,'Official Garber Bracket')+'</aside>';
 const blank=(t,m)=>'<div class="note"><h2>'+t+'</h2><p>'+m+'</p></div>';
 document.getElementById('sports-menu').innerHTML='<a href="#sports"><strong>All Sports</strong></a>'+groups.map(([name,list])=>'<div class="sportgroup">'+name+'</div>'+list.map(([id,label])=>'<a href="#sport/'+id+'">'+label+'</a>').join('')).join('');
 function home(){
@@ -85,8 +86,8 @@ function home(){
  '<div class="sec-head"><h2>Explore Tonkawa Sports</h2><a href="#sports">All Sports →</a></div>'+grid(groups.flatMap(g=>g[1]).map(sportCard));
 }
 function schedule(start=''){
- return intro('Game Calendar','Schedules','This preview includes verified event entries. Use the school calendar for the full schedule and late changes.')+
- '<div class="filterbar"><label>Sport<select class="field" id="filter-sport"><option value="">All Sports</option>'+Object.entries(sports).map(([id,name])=>'<option value="'+id+'"'+(start===id?' selected':'')+'>'+name+'</option>').join('')+'</select></label><label>Game Date<input class="field" id="filter-date" type="date"></label><button type="button" class="secondary" id="reset-filter">Clear Filters</button></div><div id="event-results" aria-live="polite"></div><div class="actions">'+btn('https://www.tonkawa.k12.ok.us/events','School Calendar',true)+btn(ASSOCIATION,'OSSAA Schedules',true)+'</div>';
+ return intro('Game Calendar','Schedules','This preview includes verified event entries. Use the host bracket for tournament times and the school calendar for the rest of the season.')+tournamentNote()+
+ '<div class="filterbar"><label>Sport<select class="field" id="filter-sport"><option value="">All Sports</option>'+Object.entries(sports).map(([id,name])=>'<option value="'+id+'"'+(start===id?' selected':'')+'>'+name+'</option>').join('')+'</select></label><label>Game Date<input class="field" id="filter-date" type="date"></label><button type="button" class="secondary" id="reset-filter">Clear Filters</button></div><div id="event-results" aria-live="polite"></div><div class="actions">'+btn('https://www.tonkawa.k12.ok.us/events','School Calendar',true)+btn(ASSOCIATION,'OSSAA Season Schedules',true)+'</div>';
 }
 function filter(){
  const s=document.getElementById('filter-sport').value,d=document.getElementById('filter-date').value;
@@ -98,8 +99,8 @@ function sport(id){
  const relevant=previews.filter(e=>e.sport===id);
  const by=stories.filter(s=>s.sport===id||(id.endsWith('-basketball')&&s.sport==='basketball'));
  return intro('Tonkawa Athletics',name,'Schedules, scores, and BucsWeb coverage for '+name.toLowerCase()+'.')+
- '<div class="actions">'+btn('#schedule/'+id,'Filter Schedules')+btn(ASSOCIATION,'Official Schedules',true)+btn(SCHOOL,'School Athletics',true)+'</div>'+
- '<div class="sec-head"><h2>Game Schedule</h2></div>'+(relevant.length?relevant.map(event).join(''):blank('Schedule Coverage','No games are loaded for this sport in the preview yet. Use the official schedules above.'))+
+ '<div class="actions">'+btn('#schedule/'+id,'Filter Schedules')+btn(ASSOCIATION,'OSSAA Season Schedules',true)+btn(SCHOOL,'School Athletics',true)+'</div>'+
+ (id.endsWith('-basketball')?tournamentNote():'')+'<div class="sec-head"><h2>Game Schedule</h2></div>'+(relevant.length?relevant.map(event).join(''):blank('Schedule Coverage','No games are loaded for this sport in the preview yet. Use the official schedules above.'))+
  '<div class="sec-head"><h2>Related Coverage</h2></div>'+(by.length?grid(by.map(storyCard)):'<p class="fine">No articles are loaded for this sport yet.</p>');
 }
 function brackets(){
