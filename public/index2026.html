@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="bucsweb-preview" content="2026-12-10-preview-v21">
+<meta name="bucsweb-preview" content="2026-12-10-preview-v22">
 <meta name="theme-color" content="#121110">
 <title>Tonkawa BucsWeb | Site Preview</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -40,7 +40,7 @@ dialog.external-dialog{color:#fff5ed;background:#241b16;border:1px solid #77513a
   <nav id="main-nav" aria-label="Main Navigation">
    <a href="#home">Home</a>
    <details class="menu"><summary>Sports</summary><div class="drop" id="sports-menu"></div></details>
-   <a href="#schedule">Schedules</a><a href="#scores">Scores</a><a href="#brackets">Brackets</a>
+   <a href="#schedule">Schedules</a><a href="#scores">Recent Scores</a><a href="#brackets">Brackets</a>
    <details class="menu"><summary>Features</summary><div class="drop right"><a href="#news">News</a><a href="#athletes">Athlete Spotlights</a><a href="#photos">Photos &amp; Media</a><a href="#community">Community</a><a href="#archive">Archives</a></div></details>
    <a href="#about">About</a><a href="#notes">Preview Notes</a>
   </nav>
@@ -139,7 +139,7 @@ const scores=cmsRows("scores",[
  ['Nov. 20, 2026','Quarterfinal','Tonkawa 52, Pocola 28'],
  ['Nov. 13, 2026','First Round','Tonkawa 13, Minco 0']
 ]);
-const pageNames={home:'Home',schedule:'Schedules',scores:'Scores',brackets:'Brackets',news:'News',athletes:'Athlete Spotlights',photos:'Photos & Media',community:'Community',archive:'Archives',about:'About BucsWeb',notes:'Preview Notes',sports:'All Sports',search:'Search'};
+const pageNames={home:'Home',schedule:'Schedules',scores:'Recent Scores',brackets:'Brackets',news:'News',athletes:'Athlete Spotlights',photos:'Photos & Media',community:'Community',archive:'Archives',about:'About BucsWeb',notes:'Preview Notes',sports:'All Sports',search:'Search'};
 const v=document.getElementById('view');
 const escapeHTML=(s='')=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const parse=s=>{try{return decodeURIComponent(s)}catch{return ''}};
@@ -356,7 +356,7 @@ function show(move=true){
  news:()=>newsView(/^[a-z0-9-]{1,80}$/.test(arg)?arg:''),
  story:()=>st?storyMarkup(st):notFound(),
  page:()=>custom?storyMarkup({tag:'BucsWeb',title:textSafe(custom.title),deck:textSafe(custom.intro),body:custom.body||'',link:custom.link,action:textSafe(custom.action)}):notFound(),
- scores:()=>intro('Scoreboard','Scores','Confirmed results only. This preview is not connected to a live scoreboard.')+'<div class="actions">'+btn('#sport/football','Full 2026 Football Season',true)+'</div><h2>2026 Football Playoffs</h2>'+scores.map(([date,stage,score])=>'<article class="card event"><div>'+date+'</div><div><h3>'+score+'</h3><p>'+stage+'</p></div></article>').join('')+'<div class="note"><h2>Garber Basketball Results</h2><p>Not loaded in this preview. No scores are posted before they’re verified.</p>'+src('#brackets','View BucsWeb Bracket')+'</div>',
+ scores:()=>intro('Scoreboard','Recent Scores','')+(scores.length?'<div class="schedule-list">'+[...scores].sort((a,b)=>(Date.parse(b[0])||0)-(Date.parse(a[0])||0)).map(([date,stage,score])=>'<article class="card event schedule-event"><div>'+date+'</div><div><h3>'+score+'</h3><p>'+stage+'</p></div></article>').join('')+'</div>':blank('No Recent Scores',''))+'<div class="actions">'+btn('#schedule','View Schedules',true)+'</div>',
  athletes:()=>intro('Beyond The Score','Athlete Spotlights','A home for Quick 6 interviews, signing announcements, and player and team recognition.')+(sportsStories('spotlight').length?grid(sportsStories('spotlight').map(storyCard)):grid([card('Interviews','Quick 6','Short interviews that let Tonkawa athletes tell their own stories.'),card('Milestones','Signings &amp; Honors','A section for college signings, honors, and team achievements.'),card('Recognition','Players &amp; Teams','A place to recognize effort across Tonkawa sports, not just football.')])),
  photos:()=>intro('Buc Country','Photos &amp; Media','Game galleries, BucsWeb graphics, and videos from across Tonkawa sports.')+mediaGrid(''),
  community:()=>intro('Buc Country','Community','Help BucsWeb cover more games, activities, and people across Tonkawa.')+grid([storyCard(stories.find(s=>s.id==='volunteers')),card('Submit A Tip','Send Scores, Photos &amp; Notes','Include the sport, date, opponent, and score or caption. Only send photos you have permission to share.','mailto:tonkawabucsweb@gmail.com','Email BucsWeb'),card('School Events','Beyond Varsity','See the school calendar for activities and events around Tonkawa.','https://www.tonkawa.k12.ok.us/events','View School Calendar')]),
