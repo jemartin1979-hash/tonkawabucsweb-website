@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="bucsweb-preview" content="2026-12-10-preview-v20">
+<meta name="bucsweb-preview" content="2026-12-10-preview-v21">
 <meta name="theme-color" content="#121110">
 <title>Tonkawa BucsWeb | Site Preview</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -27,6 +27,8 @@ dialog.external-dialog{color:#fff5ed;background:#241b16;border:1px solid #77513a
 .article-tags{display:flex;flex-wrap:wrap;gap:.45rem;margin:.55rem 0 1.05rem}.article-tags a{border:1px solid #6a4936;border-radius:1rem;padding:.25rem .6rem;font-size:.82rem;color:#ffb789;text-decoration:none}.article-tags a[aria-current="page"],.article-tags a:hover{background:#44291b;border-color:#ff9857}
 .sport-submenu{display:flex;gap:.45rem;flex-wrap:wrap;border-bottom:1px solid #5d4536;padding:0 0 .8rem;margin:0 0 1rem}.sport-submenu a{border:1px solid #775541;border-radius:.4rem;padding:.45rem .7rem;text-decoration:none;color:#ffe5d4}.sport-submenu a[aria-current="page"]{background:#ff8e44;color:#241008;border-color:#ff8e44;font-weight:800}.media-card h3{margin-top:.6rem}.media-card img{object-fit:contain;max-height:28rem;background:#130f0d}
 .feature-article{display:flow-root;max-width:none;padding:clamp(1rem,3vw,2rem)}.feature-article p{max-width:90ch}.feature-article .lead-poster{float:right;width:clamp(220px,32%,365px);margin:.25rem 0 1.25rem clamp(1rem,3vw,2rem)}.feature-article .chart,.feature-article #season-results{clear:both}.feature-article .chart-bars,.feature-article .result-wrap{max-width:64rem}@media(max-width:680px){.feature-article .lead-poster{float:none;width:min(100%,25rem);margin:1.25rem auto}}
+
+.bracket-thumb{display:block;padding:0;background:transparent;border:0;text-align:left;border-radius:.45rem;width:100%;margin-top:.75rem}.bracket-thumb .bracket{margin:0}.bracket-thumb:hover .bracket,.bracket-thumb:focus-visible .bracket{border-color:#ff9456}.bracket-thumb-label{display:block;margin-top:.4rem;color:#ffb483;font-size:.86rem;text-decoration:underline}.bracket-viewer{width:min(92vw,1100px);max-width:calc(100vw - 1.5rem);max-height:88vh;margin:auto;padding:0;border:1px solid #78543d;border-radius:.8rem;background:#201915;color:#fff2e9;overscroll-behavior:contain}.bracket-viewer[open]{display:flex;flex-direction:column}.bracket-viewer::backdrop{background:#080605db}.bracket-viewer-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem;padding:.8rem 1rem;border-bottom:1px solid #4f3728}.bracket-viewer-head h2{font-size:clamp(1.05rem,3vw,1.45rem);margin:0}.bracket-viewer-head p{font-size:.83rem;color:#d6b7a3;margin:.2rem 0 0}.bracket-viewer-controls{display:flex;align-items:center;gap:.38rem;flex-wrap:wrap}.bracket-viewer-controls button{padding:.4rem .6rem}.bracket-viewer-controls output{font-variant-numeric:tabular-nums;font-size:.86rem;min-width:3.2em;text-align:center}.bracket-viewer-controls form{margin:0}.bracket-scroll{min-height:0;overflow:auto;background:#160f0b;scrollbar-gutter:stable;overscroll-behavior:contain}.bracket-scroll img{display:block;height:auto;width:100%;max-width:none}.bracket-scroll:focus-visible{outline:2px solid #ffac77;outline-offset:-2px}@media(max-width:560px){.bracket-viewer{width:94vw;max-height:84vh}.bracket-viewer-head{padding:.65rem;gap:.45rem}.bracket-viewer-controls button{padding:.32rem .52rem}}
 </style>
 </head>
 <body>
@@ -45,6 +47,7 @@ dialog.external-dialog{color:#fff5ed;background:#241b16;border:1px solid #77513a
 </div></header>
 <main id="content" class="wrap" tabindex="-1"><noscript>This preview uses JavaScript for navigation and schedule filters. Enable JavaScript or see <a href="https://www.tonkawa.k12.ok.us/page/athletics">Tonkawa Public Schools Athletics</a>.</noscript><div id="view"></div></main>
 <dialog class="external-dialog" id="external-leave" aria-labelledby="external-title" aria-describedby="external-description"><h2 id="external-title">You’re Leaving Tonkawa BucsWeb</h2><p id="external-description">This link opens a website that isn’t run by Tonkawa BucsWeb.</p><p class="destination" id="external-destination"></p><div class="actions"><form method="dialog"><button type="submit" class="secondary" autofocus>Stay On BucsWeb</button></form><a class="btn" id="external-continue" rel="noopener noreferrer">Continue To Site</a></div></dialog>
+<dialog id="bracket-viewer" class="bracket-viewer" aria-labelledby="bracket-viewer-title"><div class="bracket-viewer-head"><div><h2 id="bracket-viewer-title">BucsWeb Bracket</h2><p>Zoom in, then scroll or swipe to read the matchups.</p></div><div class="bracket-viewer-controls" aria-label="Bracket Zoom Controls"><button type="button" class="secondary" id="bracket-fit">Fit</button><button type="button" class="secondary" id="bracket-minus" aria-label="Zoom Out">−</button><output id="bracket-scale" aria-live="polite">100%</output><button type="button" class="secondary" id="bracket-plus" aria-label="Zoom In">+</button><form method="dialog"><button type="submit" class="secondary" autofocus>Close</button></form></div></div><div id="bracket-scroll" class="bracket-scroll" tabindex="0" aria-label="Scrollable Bracket Image"><img id="bracket-expanded" alt=""></div></dialog>
 <footer><div class="wrap"><div><strong>BUC COUNTRY • TOGETHER</strong><div class="fine">Tonkawa BucsWeb is independent of Tonkawa Public Schools.</div></div><div><a href="#about">About BucsWeb</a> &nbsp;·&nbsp; <a href="https://www.tonkawa.k12.ok.us/page/athletics">School Athletics</a></div></div></footer>
 <script src="/api/bucsweb/content.js"></script>
 <script>
@@ -271,9 +274,9 @@ function sport(route){
  '<div class="sec-head"><h2>Schedule &amp; Results</h2><a href="#sport/'+id+'/schedule">Full Schedule →</a></div>'+renderSportSchedule(id);
 }
 function brackets(){
- if(cms?.brackets)return intro('Tournament Central','Brackets','Tournament brackets from BucsWeb when available.')+grid(cms.brackets.map(b=>{const img=b.image?textSafe(b.image):b.id==='garber'?'data:image/png;base64,'+BRACKET:'';return '<section class="card"><p class="kicker">'+textSafe(b.category)+'</p><h2>'+textSafe(b.title)+'</h2><p>'+textSafe(b.intro)+'</p>'+(img?'<a class="btn" '+(b.image?'':'download="Garber-Tournament-BucsWeb-Bracket.png" ')+'href="'+img+'">'+(b.image?'Open':'Download')+' BucsWeb Bracket</a><img class="bracket" src="'+img+'" alt="'+textSafe(b.alt||b.title)+'">':b.host?src(textSafe(b.host),'Official Host Bracket'):'')+'</section>';}));
+ if(cms?.brackets)return intro('Tournament Central','Brackets','Tournament brackets from BucsWeb when available.')+grid(cms.brackets.map(b=>{const img=b.image?textSafe(b.image):b.id==='garber'?'data:image/png;base64,'+BRACKET:'';return '<section class="card"><p class="kicker">'+textSafe(b.category)+'</p><h2>'+textSafe(b.title)+'</h2><p>'+textSafe(b.intro)+'</p>'+(img?'<a class="btn" '+(b.image?'':'download="Garber-Tournament-BucsWeb-Bracket.png" ')+'href="'+img+'">'+(b.image?'Open':'Download')+' BucsWeb Bracket</a><button class="bracket-thumb" type="button" data-bracket-title="'+textSafe(b.title)+'" aria-label="Enlarge '+textSafe(b.title)+'"><img class="bracket" src="'+img+'" alt="'+textSafe(b.alt||b.title)+'"><span class="bracket-thumb-label">Click Or Tap To Enlarge</span></button>':b.host?src(textSafe(b.host),'Official Host Bracket'):'')+'</section>';}));
  return intro('Tournament Central','Brackets','NextEra Energy Resources Invitational • Dec. 10–12, 2026 • Garber High School')+
- '<section class="card"><p class="kicker">Girls &amp; Boys Basketball</p><h2>Garber Tournament Bracket</h2><p>Tonkawa’s opening games are highlighted. All times are Central.</p><a id="download-bracket" class="btn" download="Garber-Tournament-BucsWeb-Bracket.png">Download BucsWeb Bracket PNG</a><img id="bracket-image" class="bracket" width="2048" height="1164" alt="Girls and boys Garber basketball tournament bracket. Tonkawa boys play Hooker Thursday at 2:00 p.m. Central and Tonkawa girls play Ripley Thursday at 3:20 p.m. Central."></section>';
+ '<section class="card"><p class="kicker">Girls &amp; Boys Basketball</p><h2>Garber Tournament Bracket</h2><p>Tonkawa’s opening games are highlighted. All times are Central.</p><a id="download-bracket" class="btn" download="Garber-Tournament-BucsWeb-Bracket.png">Download BucsWeb Bracket PNG</a><button class="bracket-thumb" type="button" data-bracket-title="Garber Tournament Bracket" aria-label="Enlarge Garber Tournament Bracket"><img id="bracket-image" class="bracket" width="2048" height="1164" alt="Girls and boys Garber basketball tournament bracket. Tonkawa boys play Hooker Thursday at 2:00 p.m. Central and Tonkawa girls play Ripley Thursday at 3:20 p.m. Central."><span class="bracket-thumb-label">Click Or Tap To Enlarge</span></button></section>';
 }
 function notes(){
  return intro('Owner Review','Preview Notes','Keep a list of changes as you test the site. Notes stay in this browser unless you copy them out.')+
@@ -289,6 +292,33 @@ function search(q){
  return intro('Find Coverage','Search Results','Results For “'+escapeHTML(input)+'”')+(sportsMatches.length||matches.length||events.length?grid([...sportsMatches.map(sportCard),...matches.map(storyCard),...events.map(e=>card(sports[e.sport],e.title,e.label+' · '+e.time,e.sport==='baseball'?'#sport/baseball':'#brackets',e.sport==='baseball'?'View Schedule':'View Bracket'))]):blank('No Matches','Try a team name, sport, or event.'));
 }
 function notFound(){return intro('BucsWeb Preview','Page Not Found','This preview link does not match a section.')+btn('#home','Back To Home');}
+
+
+const bracketDialog=document.getElementById('bracket-viewer'), bracketImage=document.getElementById('bracket-expanded'), bracketViewport=document.getElementById('bracket-scroll');
+let bracketZoom=100, bracketTrigger=null;
+function setBracketZoom(value){
+ bracketZoom=Math.max(100,Math.min(300,value));
+ bracketImage.style.width=bracketZoom+'%';
+ document.getElementById('bracket-scale').textContent=bracketZoom+'%';
+ document.getElementById('bracket-minus').disabled=bracketZoom<=100;
+ document.getElementById('bracket-plus').disabled=bracketZoom>=300;
+}
+document.getElementById('bracket-fit').addEventListener('click',()=>{setBracketZoom(100);bracketViewport.scrollTo(0,0);});
+document.getElementById('bracket-minus').addEventListener('click',()=>setBracketZoom(bracketZoom-25));
+document.getElementById('bracket-plus').addEventListener('click',()=>setBracketZoom(bracketZoom+25));
+bracketDialog.addEventListener('close',()=>{bracketImage.removeAttribute('src');bracketTrigger?.focus();});
+bracketDialog.addEventListener('click',e=>{if(e.target===bracketDialog)bracketDialog.close();});
+document.addEventListener('click',e=>{
+ const thumb=e.target.closest?.('.bracket-thumb');if(!thumb)return;
+ const image=thumb.querySelector('img');if(!image?.src)return;
+ bracketTrigger=thumb;
+ bracketImage.alt=image.alt;
+ bracketImage.src=image.currentSrc||image.src;
+ document.getElementById('bracket-viewer-title').textContent=thumb.dataset.bracketTitle||'BucsWeb Bracket';
+ setBracketZoom(window.innerWidth<600?175:100);
+ if(!bracketDialog.open)bracketDialog.showModal();
+ bracketViewport.scrollTo(0,0);
+});
 
 const externalDialog=document.getElementById('external-leave');
 let externalTrigger=null;
