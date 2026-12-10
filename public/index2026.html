@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="bucsweb-preview" content="2026-12-10-preview-v3">
+<meta name="bucsweb-preview" content="2026-12-10-preview-v4">
 <meta name="theme-color" content="#121110">
 <title>Tonkawa BucsWeb | Site Preview</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -59,6 +59,9 @@ const stories=[
  {id:'season',sport:'football',tag:'Football',title:'The Buccaneers’ Road To The Semifinals',deck:'Revisit Tonkawa’s run through Minco and Pocola to a state semifinal in Cushing.',body:'Tonkawa shut out Minco 13–0 in the first round and beat Pocola 52–28 in the quarterfinals. The season ended in Cushing with a 29–22 loss to Pawhuska.',link:'#scores',action:'View Playoff Scores'},
  {id:'volunteers',sport:'community',tag:'Community',title:'Help Cover Buc Country',deck:'A score, a game note, or a photo can help cover more Tonkawa events.',body:'Already going to a game, a meet, or a school event? BucsWeb is looking for volunteers to share verified scores, useful notes, and photos they have permission to share. Tell us which events you regularly attend.',link:'#community',action:'See How To Help'}
 ];
+const baseball2027=[{"id":"baseball-2027-1","sport":"baseball","date":"2027-03-04","label":"Thu, Mar. 4","time":"5:00 p.m. CT","ts":"2027-03-04T17:00:00-06:00","title":"Tonkawa Vs. Newkirk","place":"Home","sourceLabel":"OSSAA Season Schedule"},{"id":"baseball-2027-2","sport":"baseball","date":"2027-03-06","label":"Sat, Mar. 6","time":"2:00 p.m. CT","ts":"2027-03-06T14:00:00-06:00","title":"Tonkawa Vs. Sayre","place":"Home","sourceLabel":"OSSAA Season Schedule"},{"id":"baseball-2027-3","sport":"baseball","date":"2027-03-30","label":"Tue, Mar. 30","time":"5:00 p.m. CT","ts":"2027-03-30T17:00:00-05:00","title":"Tonkawa Vs. Morrison","place":"Home","sourceLabel":"OSSAA Season Schedule"},{"id":"baseball-2027-4","sport":"baseball","date":"2027-04-09","label":"Fri, Apr. 9","time":"5:00 p.m. CT","ts":"2027-04-09T17:00:00-05:00","title":"Tonkawa At Collinsville","place":"Away","sourceLabel":"OSSAA Season Schedule"},{"id":"baseball-2027-5","sport":"baseball","date":"2027-04-22","label":"Thu, Apr. 22","time":"5:00 p.m. CT","ts":"2027-04-22T17:00:00-05:00","title":"Tonkawa At Morrison","place":"Away","sourceLabel":"OSSAA Season Schedule"},{"id":"baseball-2027-6","sport":"baseball","date":"2027-04-26","label":"Mon, Apr. 26","time":"5:00 p.m. CT","ts":"2027-04-26T17:00:00-05:00","title":"Tonkawa At Newkirk","place":"Away","sourceLabel":"OSSAA Season Schedule"}].map(e=>({...e,url:ASSOCIATION}));
+const allFixtures=[...previews,...baseball2027];
+const baseballNote=()=>blank("2027 Baseball Schedule In Progress","Six games are listed so far. More dates will be added as they are confirmed. All times are Central.");
 const football2026=[
  ['2026-08-21','Aug. 21','Opponent Not Listed','Scrimmage',null,null,'5:00 p.m. CT'],
  ['2026-08-27','Aug. 27','Opponent Not Listed','Scrimmage',null,null,'5:00 p.m. CT'],
@@ -94,7 +97,7 @@ const card=(tag,title,deck,url,action='Read More')=>'<article class="card"><p cl
 const storyCard=s=>card(s.tag,s.title,s.deck,'#story/'+s.id);
 const sportCard=([id,name])=>'<a class="card sport" href="#sport/'+id+'"><h3>'+name+'</h3><small>Open Sport Coverage →</small></a>';
 const game=e=>'<div class="game"><time datetime="'+e.ts+'">'+e.time+'</time><div><strong>'+e.title+'</strong><small>'+sports[e.sport]+'</small></div></div>';
-const event=e=>'<article class="card event"><time datetime="'+e.ts+'">'+e.label+'<br>'+e.time+'</time><div><h3>'+e.title+'</h3><p>'+sports[e.sport]+' · '+e.place+'</p></div>'+src(e.url,'Host Bracket')+'</article>';
+const event=e=>'<article class="card event"><time datetime="'+e.ts+'">'+e.label+'<br>'+e.time+'</time><div><h3>'+e.title+'</h3><p>'+sports[e.sport]+' · '+e.place+'</p></div>'+src(e.url,e.sourceLabel||'Host Bracket')+'</article>';
 const tournamentNote=()=>'<aside class="note" aria-label="Tournament Schedule Note"><p class="kicker">Garber Tournament • Thursday, Dec. 10</p><p><strong>Boys vs. Hooker: 2:00 p.m. CT · Girls vs. Ripley: 3:20 p.m. CT.</strong> Both games are at Garber High School. Use the host bracket for tournament times; the season listings show 1:00 p.m. placeholders.</p>'+src(HOST,'Official Garber Bracket')+'</aside>';
 const blank=(t,m)=>'<div class="note"><h2>'+t+'</h2><p>'+m+'</p></div>';
 document.getElementById('sports-menu').innerHTML='<a href="#sports"><strong>All Sports</strong></a>'+groups.map(([name,list])=>'<div class="sportgroup">'+name+'</div>'+list.map(([id,label])=>'<a href="#sport/'+id+'">'+label+'</a>').join('')).join('');
@@ -110,16 +113,16 @@ function schedule(start=''){
 function filter(){
  const s=document.getElementById('filter-sport').value,d=document.getElementById('filter-date').value;
  if(s==='football'){document.getElementById('event-results').innerHTML=footballTable(football2026.filter(row=>!d||row[0]===d));return;}
- const list=previews.filter(e=>(!s||e.sport===s)&&(!d||e.date===d));
- document.getElementById('event-results').innerHTML=list.length?('<p class="result">'+list.length+' '+(list.length===1?'Game':'Games')+'</p>'+list.map(event).join('')):blank('No Games In This Preview Match','Try clearing the filters or check the official school calendar.');
+ const list=allFixtures.filter(e=>(!s||e.sport===s)&&(!d||e.date===d));
+ document.getElementById('event-results').innerHTML=(s==='baseball'?baseballNote():'')+(list.length?('<p class="result">'+list.length+' '+(list.length===1?'Game':'Games')+'</p>'+list.map(event).join('')):blank('No Games In This Preview Match','Try clearing the filters or check the official school calendar.'));
 }
 function sport(id){
  const name=Object.hasOwn(sports,id)?sports[id]:'';if(!name)return notFound();
- const relevant=previews.filter(e=>e.sport===id);
+ const relevant=allFixtures.filter(e=>e.sport===id);
  const by=stories.filter(s=>s.sport===id||(id.endsWith('-basketball')&&s.sport==='basketball'));
  return intro('Tonkawa Athletics',name,'Schedules, scores, and BucsWeb coverage for '+name.toLowerCase()+'.')+
  '<div class="actions">'+btn('#schedule/'+id,'Filter Schedules')+btn(ASSOCIATION,'OSSAA Season Schedules',true)+btn(SCHOOL,'School Athletics',true)+'</div>'+
- (id.endsWith('-basketball')?tournamentNote():'')+(id==='football'?'<div class="note">'+footballTable()+'</div>':'<div class="sec-head"><h2>Game Schedule</h2></div>'+(relevant.length?relevant.map(event).join(''):blank('Schedule Coverage','No games are loaded for this sport in the preview yet. Use the official schedules above.')))+
+ (id.endsWith('-basketball')?tournamentNote():id==='baseball'?baseballNote():'')+(id==='football'?'<div class="note">'+footballTable()+'</div>':'<div class="sec-head"><h2>Game Schedule</h2></div>'+(relevant.length?relevant.map(event).join(''):blank('Schedule Coverage','No games are loaded for this sport in the preview yet. Use the official schedules above.')))+
  '<div class="sec-head"><h2>Related Coverage</h2></div>'+(by.length?grid(by.map(storyCard)):'<p class="fine">No articles are loaded for this sport yet.</p>');
 }
 function brackets(){
@@ -136,8 +139,8 @@ function search(q){
  const tests=(...words)=>words.join(' ').toLowerCase().includes(term);
  const sportsMatches=Object.entries(sports).filter(([,name])=>tests(name));
  const matches=stories.filter(s=>tests(s.title,s.deck,s.body,s.tag));
- const events=previews.filter(e=>tests(e.title,e.place,sports[e.sport]));
- return intro('Find Coverage','Search Results','Results For “'+escapeHTML(input)+'”')+(sportsMatches.length||matches.length||events.length?grid([...sportsMatches.map(sportCard),...matches.map(storyCard),...events.map(e=>card(sports[e.sport],e.title,e.label+' · '+e.time,'#brackets','View Bracket'))]):blank('No Matches','Try a team name, sport, or event.'));
+ const events=allFixtures.filter(e=>tests(e.title,e.place,sports[e.sport]));
+ return intro('Find Coverage','Search Results','Results For “'+escapeHTML(input)+'”')+(sportsMatches.length||matches.length||events.length?grid([...sportsMatches.map(sportCard),...matches.map(storyCard),...events.map(e=>card(sports[e.sport],e.title,e.label+' · '+e.time,e.sport==='baseball'?'#sport/baseball':'#brackets',e.sport==='baseball'?'View Schedule':'View Bracket'))]):blank('No Matches','Try a team name, sport, or event.'));
 }
 function notFound(){return intro('BucsWeb Preview','Page Not Found','This preview link does not match a section.')+btn('#home','Back To Home');}
 function show(move=true){
