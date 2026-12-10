@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="bucsweb-preview" content="2026-12-10-preview-v6">
+<meta name="bucsweb-preview" content="2026-12-10-preview-v7">
 <meta name="theme-color" content="#121110">
 <title>Tonkawa BucsWeb | Site Preview</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -60,7 +60,24 @@ const stories=[
  {id:'volunteers',sport:'community',tag:'Community',title:'Help Cover Buc Country',deck:'A score, a game note, or a photo can help cover more Tonkawa events.',body:'Already going to a game, a meet, or a school event? BucsWeb is looking for volunteers to share verified scores, useful notes, and photos they have permission to share. Tell us which events you regularly attend.',link:'#community',action:'See How To Help'}
 ];
 const baseball2027=[{"id":"baseball-2027-1","sport":"baseball","date":"2027-03-04","label":"Thu, Mar. 4","time":"5:00 p.m. CT","ts":"2027-03-04T17:00:00-06:00","title":"Tonkawa Vs. Newkirk","place":"Home","sourceLabel":"OSSAA Season Schedule"},{"id":"baseball-2027-2","sport":"baseball","date":"2027-03-06","label":"Sat, Mar. 6","time":"2:00 p.m. CT","ts":"2027-03-06T14:00:00-06:00","title":"Tonkawa Vs. Sayre","place":"Home","sourceLabel":"OSSAA Season Schedule"},{"id":"baseball-2027-3","sport":"baseball","date":"2027-03-30","label":"Tue, Mar. 30","time":"5:00 p.m. CT","ts":"2027-03-30T17:00:00-05:00","title":"Tonkawa Vs. Morrison","place":"Home","sourceLabel":"OSSAA Season Schedule"},{"id":"baseball-2027-4","sport":"baseball","date":"2027-04-09","label":"Fri, Apr. 9","time":"5:00 p.m. CT","ts":"2027-04-09T17:00:00-05:00","title":"Tonkawa At Collinsville","place":"Away","sourceLabel":"OSSAA Season Schedule"},{"id":"baseball-2027-5","sport":"baseball","date":"2027-04-22","label":"Thu, Apr. 22","time":"5:00 p.m. CT","ts":"2027-04-22T17:00:00-05:00","title":"Tonkawa At Morrison","place":"Away","sourceLabel":"OSSAA Season Schedule"},{"id":"baseball-2027-6","sport":"baseball","date":"2027-04-26","label":"Mon, Apr. 26","time":"5:00 p.m. CT","ts":"2027-04-26T17:00:00-05:00","title":"Tonkawa At Newkirk","place":"Away","sourceLabel":"OSSAA Season Schedule"}].map(e=>({...e,url:ASSOCIATION}));
-const allFixtures=[...previews,...baseball2027];
+
+const coaches={'boys-basketball':'Trenton Neal','girls-basketball':'Josh Nichols'};
+const regularBasketball=[["26-12-01","Newkirk","Postponed","Postponed","Away"],["26-12-04","Perry","","Postponed","Home"],["26-12-11","Garber Tournament","TBD","TBD","Tournament"],["26-12-12","Garber Tournament","TBD","TBD","Tournament"],["26-12-14","Crescent","6:00","7:30","Home"],["26-12-15","Chisholm","6:00","7:30","Home","Away"],["27-01-05","South Haven, KS","6:00","7:00","Home"],["27-01-07","Ripley Tournament","TBD","TBD","Tournament"],["27-01-08","Ripley Tournament","TBD","TBD","Tournament"],["27-01-09","Ripley Tournament","TBD","TBD","Tournament"],["27-01-12","Frontier","6:00","7:00","Home"],["27-01-14","Pawhuska","6:00","7:00","Away"],["27-01-15","Perry","6:00","7:00","Home"],["27-01-19","Yale","6:00","7:00","Away"],["27-01-21","Coyle Tournament","TBD","TBD","Tournament"],["27-01-22","Coyle Tournament","TBD","TBD","Tournament"],["27-01-23","Coyle Tournament","TBD","TBD","Tournament"],["27-01-26","Morrison","6:00","7:00","Away"],["27-01-28","Shattuck","TBD","TBD","Home"],["27-01-29","Newkirk","6:00","7:00","Home"],["27-02-02","Alva/Freedom","6:00","7:00","Away"],["27-02-05","Kremlin-Hillsdale","6:00","7:00","Away"],["27-02-09","Pawnee","6:00","7:00","Home"],["27-02-12","Cashion","6:00","7:00","Home"],["27-02-15","Hennessey","6:00","7:00","Away"]];
+const basketballFixtures=regularBasketball.flatMap(([day,op,g,b,site,bs])=>[['girls-basketball',g,site],['boys-basketball',b,bs||site]].filter(([,time])=>time).map(([sport,time,place])=>{
+ const date='20'+day,garber=op==='Garber Tournament';
+ const isTBD=time==='TBD', postponed=time==='Postponed';
+ return {sport,date,label:dateLabel(date),time:postponed?'Postponed':isTBD?'Time TBD':time+' p.m. CT',ts:date,title:place==='Away'?'Tonkawa At '+op:op,place:garber?'Garber High School · Opponent And Time Depend On Bracket':place,url:garber?HOST:ASSOCIATION,sourceLabel:garber?'Host Bracket':'OSSAA Season Schedule'};
+}));
+const softball2026=[["08-11","Pawhuska","Home",4,7],["08-13","At Morrison","Away",12,14],["08-14","At Frontier","Frontier Festival",8,4],["08-14","Barnsdall","Frontier Festival",10,3],["08-15","Carney","Frontier Festival",11,1],["08-15","Barnsdall","Frontier Tournament",5,7],["08-18","At Newkirk","District",0,15],["08-20","At Woodland","Away",9,5],["08-21","Blackwell","Ponca City Festival · Extra Innings",11,10],["08-21","McLoud","Ponca City Festival",2,5],["08-22","Perkins-Tryon","Ponca City Festival",1,5],["08-22","Morrison","Ponca City Festival",4,6],["08-25","At Stroud","District",5,3],["08-27","Blackwell","Highway 81 Classic",7,3],["08-27","Hennessey","Highway 81 Classic",2,1],["08-28","Garber","Highway 81 Classic",4,6],["08-28","At Pioneer-Pleasant Vale","Highway 81 Classic",6,7],["08-29","Chisholm","Highway 81 Classic",14,6],["09-01","Frontier","Home",15,4],["09-03","At Preston","District",7,4],["09-04","At Drummond","Away",10,8],["09-07","Preston","District · Home",7,4],["09-08","Newkirk","District · Home",1,6],["09-10","Morrison","Scheduled 4:00 p.m. CT",null,null],["09-15","Stroud","District · Home",10,1],["09-17","Chisholm","Home",8,3],["09-18","Enid","Tonkawa Festival",6,7],["09-18","Pawnee","Tonkawa Festival",5,3],["09-22","At Pawhuska","Extra Innings",13,9],["09-23","Chelsea","OSSAA Regional Tournament",16,4],["09-23","At Oktaha","OSSAA Regional Tournament",6,7],["09-24","At Oktaha","OSSAA Regional Tournament",2,4],["09-24","Chelsea","OSSAA Regional Tournament",22,1]].map(([key,...rest])=>['2026-'+key,...rest]);
+const boysWrestling=[["26-12-08","Newkirk","7:00 p.m. CT","Home"],["26-12-10","Bridge Creek","7:00 p.m. CT","Home"],["26-12-15","Morrison","1:00 p.m. CT","Home"],["26-12-18","Joe Cole / Cleveland Tournament","10:00 a.m. CT","Away"],["27-01-05","Skiatook","6:00 p.m. CT","Home"],["27-01-07","Perry","6:00 p.m. CT","Home"],["27-01-08","Cushing Tournament","10:00 a.m. CT","Away"],["27-01-14","Barnsdall","7:00 p.m. CT","Away"],["27-01-22","Paul Post / Sallisaw Tournament","10:00 a.m. CT","Away"],["27-01-26","Pawnee","7:00 p.m. CT","Away"],["27-02-02","Hennessey","6:00 p.m. CT","Away"],["27-02-05","Will Rogers Conference","7:00 p.m. CT","Away"]].map(([day,...rest])=>['20'+day,...rest]);
+const girlsWrestling=[["27-02-02","Hennessey","6:00 p.m. CT","Away"]].map(([day,...rest])=>['20'+day,...rest]);
+function dateLabel(date){return new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));}
+const archiveRows=(rows,dates,render)=>rows.filter(row=>!dates||row[0]===dates).map(render).join('')||blank('No Event On This Date','Clear the date filter to see the schedule.');
+const softballSchedule=(date='')=>'<section><div class="section-intro"><p class="kicker">Completed Season</p><h2>2026 Fastpitch Schedule &amp; Results</h2><p><strong>19–13 Overall</strong><br>Head Coach: Tori Green. Scores list Tonkawa first.</p></div>'+archiveRows(softball2026,date,([day,op,stage,bucs,opp])=>'<article class="card event"><time datetime="'+day+'">'+dateLabel(day)+'</time><div><h3>'+op+'</h3><p>'+stage+'</p></div><strong class="score-outcome">'+(bucs===null?'Rainout':(bucs>opp?'W':'L')+' '+bucs+'–'+opp)+'</strong></article>')+'</section>';
+const wrestlingGroup=(team,coach,rows,date)=>'<section><div class="section-intro"><p class="kicker">2026–27 Wrestling</p><h2>'+team+' Wrestling Schedule</h2><p>Head Coach: '+coach+'. Times are Central and may change.</p></div>'+archiveRows(rows,date,([day,op,time,site])=>'<article class="card event"><time datetime="'+day+'">'+dateLabel(day)+'</time><div><h3>'+op+'</h3><p>'+site+'</p></div><strong class="score-outcome">'+time+'</strong></article>')+'</section>';
+const wrestlingSchedules=(date='')=>'<div class="grid two">'+wrestlingGroup('Boys','Blake Skidgel',boysWrestling,date)+wrestlingGroup('Girls','Chase Pfluger',girlsWrestling,date)+'</div>';
+
+const allFixtures=[...previews,...basketballFixtures,...baseball2027].sort((a,b)=>a.date.localeCompare(b.date));
 const baseballNote=()=>blank("2027 Baseball Schedule In Progress","Six games are listed so far. More dates will be added as they are confirmed. All times are Central.");
 const football2026=[
  ['2026-08-21','Aug. 21','Opponent Not Listed','Scrimmage',null,null,'5:00 p.m. CT'],
@@ -116,18 +133,20 @@ function schedule(start=''){
 }
 function filter(){
  const s=document.getElementById('filter-sport').value,d=document.getElementById('filter-date').value;
+ if(s==='softball'){document.getElementById('event-results').innerHTML=softballSchedule(d);return;}
+ if(s==='wrestling'){document.getElementById('event-results').innerHTML=wrestlingSchedules(d);return;}
  if(s==='cross-country'){document.getElementById('event-results').innerHTML=bothCrossCountry(d);return;}
  if(s==='football'){document.getElementById('event-results').innerHTML=footballTable(football2026.filter(row=>!d||row[0]===d));return;}
- const list=allFixtures.filter(e=>(!s||e.sport===s)&&(!d||e.date===d));
+ const list=allFixtures.filter(e=>(!s||e.sport===s)&&(!d||e.date===d)&&(s||d||e.date>='2026-12-10'));
  document.getElementById('event-results').innerHTML=(s==='baseball'?baseballNote():'')+(list.length?('<p class="result">'+list.length+' '+(list.length===1?'Game':'Games')+'</p>'+list.map(event).join('')):blank('No Games In This Preview Match','Try clearing the filters or check the official school calendar.'));
 }
 function sport(id){
  const name=Object.hasOwn(sports,id)?sports[id]:'';if(!name)return notFound();
  const relevant=allFixtures.filter(e=>e.sport===id);
  const by=stories.filter(s=>s.sport===id||(id.endsWith('-basketball')&&s.sport==='basketball'));
- return intro('Tonkawa Athletics',name,'Schedules, scores, and BucsWeb coverage for '+name.toLowerCase()+'.')+
+ return intro('Tonkawa Athletics',name,'Schedules, scores, and BucsWeb coverage for '+name.toLowerCase()+'.'+(coaches[id]?' Head Coach: '+coaches[id]+'.':''))+
  '<div class="actions">'+btn('#schedule/'+id,'Filter Schedules')+btn(ASSOCIATION,'OSSAA Season Schedules',true)+btn(SCHOOL,'School Athletics',true)+'</div>'+
- (id.endsWith('-basketball')?tournamentNote():id==='baseball'?baseballNote():'')+(id==='cross-country'?'<div class="note">'+bothCrossCountry()+'</div>':id==='football'?'<div class="note">'+footballTable()+'</div>':'<div class="sec-head"><h2>Game Schedule</h2></div>'+(relevant.length?relevant.map(event).join(''):blank('Schedule Coverage','No games are loaded for this sport in the preview yet. Use the official schedules above.')))+
+ (id.endsWith('-basketball')?tournamentNote():id==='baseball'?baseballNote():'')+(id==='softball'?'<div class="note">'+softballSchedule()+'</div>':id==='wrestling'?'<div class="note">'+wrestlingSchedules()+'</div>':id==='cross-country'?'<div class="note">'+bothCrossCountry()+'</div>':id==='football'?'<div class="note">'+footballTable()+'</div>':'<div class="sec-head"><h2>Game Schedule</h2></div>'+(relevant.length?relevant.map(event).join(''):blank('Schedule Coverage','No games are loaded for this sport in the preview yet. Use the official schedules above.')))+
  '<div class="sec-head"><h2>Related Coverage</h2></div>'+(by.length?grid(by.map(storyCard)):'<p class="fine">No articles are loaded for this sport yet.</p>');
 }
 function brackets(){
