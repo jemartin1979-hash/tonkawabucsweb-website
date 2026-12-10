@@ -1,6 +1,25 @@
 {
   "articles": [
     {
+      "id": "garber-opening-round-2026",
+      "sport": "basketball",
+      "tag": "Basketball • Tournament Recap",
+      "title": "Bucs Beat Hooker In Garber Opener; Lady Bucs Fall To Ripley",
+      "deck": "Tonkawa’s boys won 60–52 and will play Chisholm Friday. The Lady Bucs fell 51–39 and return to the court at 12:40 p.m.",
+      "body": "The Tonkawa boys opened the NextEra Energy Resources Invitational with a 60–52 win over Hooker on Thursday at Garber High School. The Bucs led 12–6 after the first quarter, went into halftime tied at 31 and took a 48–42 lead into the fourth. They outscored Hooker 12–10 in the final period.\n\nThe Lady Bucs fell 51–39 to Ripley in their opening-round game.\n\n## Friday At Garber\nThe Lady Bucs play at 12:40 p.m. Central against the loser of Garber–Perry. The Bucs face Chisholm at 4:40 p.m. Central after Chisholm beat Hominy 79–33.",
+      "link": "#brackets",
+      "action": "View The BucsWeb Bracket",
+      "date": "2026-12-10",
+      "publishedTime": "17:32",
+      "tags": [
+        "basketball",
+        "boys-basketball",
+        "girls-basketball",
+        "results",
+        "tournament"
+      ]
+    },
+    {
       "id": "season",
       "sport": "football",
       "tag": "Football • Year In Review",
@@ -298,7 +317,7 @@
       "sport": "boys-basketball",
       "date": "2026-12-10",
       "label": "Thu, Dec. 10",
-      "time": "2:00 p.m. CT",
+      "time": "Final · W 60–52",
       "ts": "2026-12-10T14:00:00-06:00",
       "title": "Tonkawa Vs. Hooker",
       "place": "Garber High School • Opening Round",
@@ -309,7 +328,7 @@
       "sport": "girls-basketball",
       "date": "2026-12-10",
       "label": "Thu, Dec. 10",
-      "time": "3:20 p.m. CT",
+      "time": "Final · L 39–51",
       "ts": "2026-12-10T15:20:00-06:00",
       "title": "Tonkawa Vs. Ripley",
       "place": "Garber High School • Opening Round",
@@ -318,11 +337,11 @@
     {
       "sport": "girls-basketball",
       "date": "2026-12-11",
-      "label": "Fri, Dec 11",
-      "time": "Time TBD",
-      "ts": "2026-12-11",
-      "title": "Garber Tournament",
-      "place": "Garber High School · Opponent And Time Depend On Bracket",
+      "label": "Fri, Dec. 11",
+      "time": "12:40 p.m. CT",
+      "ts": "2026-12-11T12:40:00-06:00",
+      "title": "Tonkawa Vs. Garber–Perry Loser",
+      "place": "Garber High School · Consolation",
       "url": "https://files.smartsites.parentsquare.com/6315/2026_nextera_energy_resources_invitational_at_garber_______________-_sheet1_1.pdf",
       "sourceLabel": "Host Bracket",
       "id": "girls-basketball-2026-12-11-6"
@@ -330,11 +349,11 @@
     {
       "sport": "boys-basketball",
       "date": "2026-12-11",
-      "label": "Fri, Dec 11",
-      "time": "Time TBD",
-      "ts": "2026-12-11",
-      "title": "Garber Tournament",
-      "place": "Garber High School · Opponent And Time Depend On Bracket",
+      "label": "Fri, Dec. 11",
+      "time": "4:40 p.m. CT",
+      "ts": "2026-12-11T16:40:00-06:00",
+      "title": "Tonkawa Vs. Chisholm",
+      "place": "Garber High School · Semifinal",
       "url": "https://files.smartsites.parentsquare.com/6315/2026_nextera_energy_resources_invitational_at_garber_______________-_sheet1_1.pdf",
       "sourceLabel": "Host Bracket",
       "id": "boys-basketball-2026-12-11-7"
@@ -1581,6 +1600,16 @@
     ]
   ],
   "scores": [
+    [
+      "Dec. 10, 2026",
+      "Boys Basketball · Garber Invitational",
+      "Tonkawa 60, Hooker 52"
+    ],
+    [
+      "Dec. 10, 2026",
+      "Girls Basketball · Garber Invitational",
+      "Ripley 51, Tonkawa 39"
+    ],
     [
       "Dec. 4, 2026",
       "State Semifinal",
