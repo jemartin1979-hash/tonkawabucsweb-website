@@ -1631,10 +1631,10 @@
     {
       "id": "garber",
       "title": "Garber Tournament Bracket",
-      "intro": "Tonkawa’s opening games are highlighted. All times are Central.",
+      "intro": "Five opening-round finals and confirmed Friday matchups are filled in. All times are Central.",
       "category": "Girls & Boys Basketball",
-      "alt": "Girls and boys Garber basketball tournament bracket. Tonkawa boys play Hooker Thursday at 2:00 p.m. Central and Tonkawa girls play Ripley Thursday at 3:20 p.m. Central.",
-      "image": "",
+      "alt": "Garber tournament bracket. Girls finals: Cashion 70, Hominy 37; Hooker 37, Chisholm 31; Ripley 51, Tonkawa 39. Boys finals: Chisholm 79, Hominy 33; Tonkawa 60, Hooker 52. Friday: Tonkawa girls at 12:40 p.m. against the Garber–Perry loser; Tonkawa boys at 4:40 p.m. against Chisholm.",
+      "image": "/media/brackets/garber-2026-opening-round.webp",
       "host": ""
     }
   ],
