@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="bucsweb-preview" content="2026-12-10-preview-v17">
+<meta name="bucsweb-preview" content="2026-12-10-preview-v18">
 <meta name="theme-color" content="#121110">
 <title>Tonkawa BucsWeb | Site Preview</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -25,6 +25,7 @@ dialog.external-dialog{color:#fff5ed;background:#241b16;border:1px solid #77513a
 .football-schedule-header{text-align:center;margin-inline:auto}.football-schedule-header p{margin-inline:auto;text-align:center}
 .schedule-header{text-align:center;margin:1.1rem auto .85rem}.schedule-header p{margin:.3rem auto;text-align:center}.schedule-header h2{margin:.25rem 0}.schedule-list{display:grid;gap:.6rem}.schedule-list>.event+.event{margin-top:0}.schedule-card-date{display:block}.schedule-value{text-align:right;display:grid;gap:.3rem;justify-items:end;white-space:normal}.schedule-value a{font-size:.82rem}@media(max-width:565px){.schedule-event{grid-template-columns:5.25rem minmax(0,1fr);gap:.45rem .7rem}.schedule-value{grid-column:2;text-align:left;justify-items:start}.schedule-event time{grid-row:span 2;align-self:start}}
 .article-tags{display:flex;flex-wrap:wrap;gap:.45rem;margin:.55rem 0 1.05rem}.article-tags a{border:1px solid #6a4936;border-radius:1rem;padding:.25rem .6rem;font-size:.82rem;color:#ffb789;text-decoration:none}.article-tags a[aria-current="page"],.article-tags a:hover{background:#44291b;border-color:#ff9857}
+.sport-submenu{display:flex;gap:.45rem;flex-wrap:wrap;border-bottom:1px solid #5d4536;padding:0 0 .8rem;margin:0 0 1rem}.sport-submenu a{border:1px solid #775541;border-radius:.4rem;padding:.45rem .7rem;text-decoration:none;color:#ffe5d4}.sport-submenu a[aria-current="page"]{background:#ff8e44;color:#241008;border-color:#ff8e44;font-weight:800}.media-card h3{margin-top:.6rem}.media-card img{object-fit:contain;max-height:28rem;background:#130f0d}
 </style>
 </head>
 <body>
@@ -224,21 +225,49 @@ function filter(){
  const list=allFixtures.filter(e=>(!s||e.sport===s)&&(!d||e.date===d)&&(s||d||e.date>='2026-12-10'));
  document.getElementById('event-results').innerHTML=(s==='baseball'?baseballNote():'')+(list.length?('<p class="result">'+list.length+' '+(list.length===1?'Game':'Games')+'</p><div class="schedule-list">'+list.map(event).join('')+'</div>'):blank('No Games In This Preview Match','Try clearing the filters or check the official school calendar.'));
 }
-function sport(id){
- if(['basketball','boys-basketball','girls-basketball'].includes(id)&&(hasBoys||hasGirls)){
-  const by=sportsStories('basketball');
-  return intro('Tonkawa Athletics','Basketball','Follow the Bucs and Lady Bucs in one place.')+
-   '<div class="actions">'+btn('#schedule/basketball','Filter Basketball Schedules')+'</div>'+
-   tournamentNote()+basketballSchedule()+'<div class="sec-head"><h2>Related Coverage</h2></div>'+(by.length?grid(by.map(storyCard)):'<p class="fine">No basketball articles yet.</p>');
+
+const defaultMedia=[{"id":"season-poster-2026","sport":"football","title":"2026 Football Season Poster","caption":"11–2 and back in the state semifinals.","image":"/media/2026-football-season.png","link":"#story/season","alt":"Tonkawa BucsWeb 2026 football season poster."},{"id":"garber-bracket-2026","sport":"basketball","title":"Garber Basketball Tournament Bracket","caption":"BucsWeb’s boys’ and girls’ tournament graphic.","image":"","link":"#brackets","alt":""}];
+function approvedImage(value){
+ if(typeof value!=='string'||/[\s"'<>]/.test(value))return '';
+ if(/^\/media\/[a-zA-Z0-9/_.-]+$/.test(value)&&!value.includes('..'))return value;
+ try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}
+}
+function mediaFor(sport=''){
+ const records=(cms?.media??defaultMedia).filter(m=>!sport||m.sport===sport||(sport==='basketball'&&m.sport?.endsWith('-basketball')));
+ const seen=new Set(records.map(m=>m.image).filter(Boolean));
+ const additional=[];
+ for(const story of (sport?sportsStories(sport):orderedStories())){
+  for(const match of story.body.matchAll(/!\[([^\]\n]*)\]\(([^\s"'<>\)]+)\)/g)){
+   const link=approvedImage(match[2]);if(!link||seen.has(link))continue;
+   seen.add(link);additional.push({title:match[1]||'Article Photo',caption:'From '+story.title,alt:match[1],image:link,link:'#story/'+story.id});
+  }
  }
- const name=Object.hasOwn(sports,id)?sports[id]:'';if(!name)return notFound();
- const relevant=allFixtures.filter(e=>e.sport===id);
- const by=sportsStories(id);
- return intro('Tonkawa Athletics',name,'Schedules, scores, and BucsWeb coverage for '+name.toLowerCase()+'.'+(teamCoach(id,coaches[id])?' Head Coach: '+teamCoach(id,coaches[id])+'.':''))+
- '<div class="actions">'+btn('#schedule/'+id,'Filter Schedules')+btn(SCHOOL,'School Athletics',true)+'</div>'+
- (id.endsWith('-basketball')?tournamentNote():id==='baseball'?baseballNote():'')+(id==='softball'?'<div class="note">'+softballSchedule()+'</div>':id==='wrestling'?'<div class="note">'+wrestlingSchedules()+'</div>':id==='cross-country'?'<div class="note">'+bothCrossCountry()+'</div>':id==='football'?'<div class="note">'+footballTable()+'</div>':scheduleHeader('Games &amp; Events',name+' Schedule')+(relevant.length?'<div class="schedule-list">'+relevant.map(event).join('')+'</div>':blank('Schedule Coverage','No games are loaded for this sport in the preview yet. Use the official schedules above.')))+
- (cms?.games&&['football','softball','wrestling','cross-country'].includes(id)&&relevant.length?'<div class="sec-head"><h2>Additional Games &amp; Events</h2></div>'+relevant.map(event).join(''):'')+
- '<div class="sec-head"><h2>Related Coverage</h2></div>'+(by.length?grid(by.map(storyCard)):'<p class="fine">No articles are loaded for this sport yet.</p>');
+ return [...records,...additional];
+}
+const mediaCard=m=>'<article class="card media-card">'+(approvedImage(m.image)?'<img class="bracket" src="'+escapeHTML(approvedImage(m.image))+'" loading="lazy" alt="'+escapeHTML(m.alt||m.title)+'">':'')+'<h3>'+escapeHTML(m.title)+'</h3>'+(m.caption?'<p>'+escapeHTML(m.caption)+'</p>':'')+(m.link?src(escapeHTML(m.link),'View Media'):'')+'</article>';
+const mediaGrid=sport=>{const set=mediaFor(sport);return set.length?grid(set.map(mediaCard)):blank('No Media Yet','Photos, graphics, and videos will appear here as they’re added.');};
+const articleGrid=id=>{const by=sportsStories(id);return by.length?grid(by.map(storyCard)):blank('No Articles Yet','Stories tagged for this sport will appear here.');};
+function sportNav(id,cur){
+ return '<nav class="sport-submenu" aria-label="'+sports[id]+' Sections">'+[['','Overview'],['schedule','Schedule &amp; Results'],['articles','Articles'],['media','Photos &amp; Media']].map(([v,label])=>'<a href="#sport/'+id+(v?'/'+v:'')+'"'+(cur===v?' aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav>';
+}
+function renderSportSchedule(id){
+ const name=sports[id], relevant=allFixtures.filter(e=>e.sport===id);
+ const archive={football:()=>footballTable(),softball:()=>softballSchedule(),wrestling:()=>wrestlingSchedules(),'cross-country':()=>bothCrossCountry()};
+ const body=id==='basketball'?tournamentNote()+basketballSchedule():Object.hasOwn(archive,id)?archive[id]()+((cms?.games&&relevant.length)?scheduleHeader('Games &amp; Events','Additional Games &amp; Events')+'<div class="schedule-list">'+relevant.map(event).join('')+'</div>':''):
+ (id==='baseball'?baseballNote():'')+scheduleHeader('Games &amp; Events',name+' Schedule')+(relevant.length?'<div class="schedule-list">'+relevant.map(event).join('')+'</div>':blank('No Games Listed','Check back for schedule updates.'));
+ return '<div class="actions">'+btn('#schedule/'+id,'Filter By Date')+btn(SCHOOL,'School Athletics',true)+'</div>'+body;
+}
+function sport(route){
+ const [input,section='']=route.split('/');const id=['boys-basketball','girls-basketball'].includes(input)?'basketball':input;
+ if(!Object.hasOwn(sports,id)||!['','schedule','articles','media'].includes(section))return notFound();
+ const name=sports[id], coach=teamCoach(id,coaches[id]);
+ const header=intro('Tonkawa Athletics',name,'Schedules, results, articles, and media for '+name.toLowerCase()+'.'+(coach?' Head Coach: '+coach+'.':''))+sportNav(id,section);
+ if(section==='articles')return header+'<h2>'+name+' Articles</h2>'+articleGrid(id);
+ if(section==='media')return header+'<h2>'+name+' Photos &amp; Media</h2>'+mediaGrid(id);
+ if(section==='schedule')return header+renderSportSchedule(id);
+ return header+'<div class="sec-head"><h2>Articles</h2><a href="#sport/'+id+'/articles">All Articles →</a></div>'+articleGrid(id)+
+ '<div class="sec-head"><h2>Photos &amp; Media</h2><a href="#sport/'+id+'/media">All Photos &amp; Media →</a></div>'+mediaGrid(id)+
+ '<div class="sec-head"><h2>Schedule &amp; Results</h2><a href="#sport/'+id+'/schedule">Full Schedule →</a></div>'+renderSportSchedule(id);
 }
 function brackets(){
  if(cms?.brackets)return intro('Tournament Central','Brackets','Tournament brackets from BucsWeb when available.')+grid(cms.brackets.map(b=>{const img=b.image?textSafe(b.image):b.id==='garber'?'data:image/png;base64,'+BRACKET:'';return '<section class="card"><p class="kicker">'+textSafe(b.category)+'</p><h2>'+textSafe(b.title)+'</h2><p>'+textSafe(b.intro)+'</p>'+(img?'<a class="btn" '+(b.image?'':'download="Garber-Tournament-BucsWeb-Bracket.png" ')+'href="'+img+'">'+(b.image?'Open':'Download')+' BucsWeb Bracket</a><img class="bracket" src="'+img+'" alt="'+textSafe(b.alt||b.title)+'">':b.host?src(textSafe(b.host),'Official Host Bracket'):'')+'</section>';}));
@@ -298,14 +327,14 @@ function show(move=true){
  page:()=>custom?storyMarkup({tag:'BucsWeb',title:textSafe(custom.title),deck:textSafe(custom.intro),body:custom.body||'',link:custom.link,action:textSafe(custom.action)}):notFound(),
  scores:()=>intro('Scoreboard','Scores','Confirmed results only. This preview is not connected to a live scoreboard.')+'<div class="actions">'+btn('#sport/football','Full 2026 Football Season',true)+'</div><h2>2026 Football Playoffs</h2>'+scores.map(([date,stage,score])=>'<article class="card event"><div>'+date+'</div><div><h3>'+score+'</h3><p>'+stage+'</p></div></article>').join('')+'<div class="note"><h2>Garber Basketball Results</h2><p>Not loaded in this preview. No scores are posted before they’re verified.</p>'+src('#brackets','View BucsWeb Bracket')+'</div>',
  athletes:()=>intro('Beyond The Score','Athlete Spotlights','A home for Quick 6 interviews, signing announcements, and player and team recognition.')+(sportsStories('spotlight').length?grid(sportsStories('spotlight').map(storyCard)):grid([card('Interviews','Quick 6','Short interviews that let Tonkawa athletes tell their own stories.'),card('Milestones','Signings &amp; Honors','A section for college signings, honors, and team achievements.'),card('Recognition','Players &amp; Teams','A place to recognize effort across Tonkawa sports, not just football.')])),
- photos:()=>intro('Buc Country','Photos &amp; Media','A place for approved game galleries, videos, and team coverage.')+grid([card('Graphics','Tournament Graphics','The Garber basketball bracket is available to save or share.','#brackets','View Graphics'),card('Galleries','Game Photos','No game galleries are loaded in this preview.','#community','Share A Photo'),card('Video','Streams &amp; Highlights','Game-specific watch links will appear only when verified.',SCHOOL,'School Athletics')]),
+ photos:()=>intro('Buc Country','Photos &amp; Media','Game galleries, BucsWeb graphics, and videos from across Tonkawa sports.')+mediaGrid(''),
  community:()=>intro('Buc Country','Community','Help BucsWeb cover more games, activities, and people across Tonkawa.')+grid([storyCard(stories.find(s=>s.id==='volunteers')),card('Submit A Tip','Send Scores, Photos &amp; Notes','Include the sport, date, opponent, and score or caption. Only send photos you have permission to share.','mailto:tonkawabucsweb@gmail.com','Email BucsWeb'),card('School Events','Beyond Varsity','See the school calendar for activities and events around Tonkawa.','https://www.tonkawa.k12.ok.us/events','View School Calendar')]),
  archive:()=>intro('Tonkawa History','Archives','Season recaps, championship memories, and old BucsWeb material as it is recovered.')+grid([storyCard(stories.find(s=>s.id==='season')),card('Football History','Back-To-Back State Titles','Tonkawa won the Class A title in 1999 and 2000, defeating Turpin 14–7 and Apache 52–24.'),card('Community Archive','Have An Old BucsWeb Photo Or Page?','Share the year and any details you know. Let us know who to credit.','#community','Contact BucsWeb')]),
  about:()=>intro('Independent Coverage','About BucsWeb','A home for Tonkawa Buccaneer sports, school activities, and the people who show up for them.')+grid([card('Editorial','What We Cover','Schedules, scores, brackets, athlete features, and Buc Country history.'),card('Get In Touch','Contact BucsWeb','Send a tip, a correction, or a volunteer note.','mailto:tonkawabucsweb@gmail.com','Email BucsWeb'),'<article class="card"><p class="kicker">Official Information</p><h3>Tonkawa Public Schools</h3><p>BucsWeb is independent. For official announcements, check the school directly.</p><ul class="school-links"><li>'+src(SCHOOL,'School Athletics Website')+'</li><li>'+src('https://www.facebook.com/tonkawaathletics/','Tonkawa Athletics On Facebook')+'</li><li>'+src('https://www.facebook.com/tonkawapublicschools/','Tonkawa Public Schools On Facebook')+'</li></ul></article>']),
  notes};
  v.innerHTML=(Object.hasOwn(views,key)?views[key]:notFound)();
- document.title=(key==='sport'?(Object.hasOwn(sports,arg)?sports[arg]:'Preview'):key==='story'?(st?.title||'Preview'):pageNames[key]||'Preview')+' | Tonkawa BucsWeb Preview';
- for(const a of document.querySelectorAll('nav a')){if(a.getAttribute('href')==='#'+raw)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
+ document.title=(key==='sport'?(Object.hasOwn(sports,arg.split('/')[0])?sports[arg.split('/')[0]]:'Preview'):key==='story'?(st?.title||'Preview'):pageNames[key]||'Preview')+' | Tonkawa BucsWeb Preview';
+ for(const a of document.querySelectorAll('nav a')){if(a.getAttribute('href')==='#'+raw)a.setAttribute('aria-current','page');else if(!a.closest('.sport-submenu'))a.removeAttribute('aria-current');}
  document.getElementById('q').value=key==='search'?arg:'';
  if(key==='schedule'){
   for(const id of ['filter-sport','filter-date'])document.getElementById(id).addEventListener('change',filter);

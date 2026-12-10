@@ -1401,5 +1401,25 @@
       "image": "",
       "host": ""
     }
+  ],
+  "media": [
+    {
+      "id": "season-poster-2026",
+      "sport": "football",
+      "title": "2026 Football Season Poster",
+      "caption": "11–2 and back in the state semifinals.",
+      "image": "/media/2026-football-season.png",
+      "link": "#story/season",
+      "alt": "Tonkawa BucsWeb 2026 football season poster."
+    },
+    {
+      "id": "garber-bracket-2026",
+      "sport": "basketball",
+      "title": "Garber Basketball Tournament Bracket",
+      "caption": "BucsWeb’s boys’ and girls’ tournament graphic.",
+      "image": "",
+      "link": "#brackets",
+      "alt": ""
+    }
   ]
 }

@@ -45,7 +45,8 @@ const sheetFields={
  girlsWrestling:['0','1','2','3'],
  scores:['0','1','2'],
  pages:['id','title','intro','body','link','action'],
- brackets:['id','title','intro','category','alt','image','host']
+ brackets:['id','title','intro','category','alt','image','host'],
+ media:['id','sport','title','caption','image','link','alt']
 };
 function validate(data){
  if(!data||Object.getPrototypeOf(data)!==Object.prototype||JSON.stringify(data).length>maxSize) return 'Invalid or oversized site content.';
@@ -57,7 +58,7 @@ function validate(data){
    const row=rows[i], prefix=sheet+' row '+(i+1)+': ';
    if(!row||Array.isArray(row)!==(fields[0]==='0')||typeof row!=='object'||Object.keys(row).some(k=>!fields.includes(k)))return prefix+'Unexpected field.';
    for(const [k,v] of Object.entries(row))if(!(sheet==='articles'&&k==='tags')&&v!==null&&((typeof v==='string'&&v.length>(k==='body'?24000:1500))||!['string','number'].includes(typeof v)||(typeof v==='number'&&(!Number.isInteger(v)||v<0||v>999))))return prefix+'Invalid field.';
-   const req=sheet==='articles'?['id','title','body']:sheet==='games'?['id','sport','date','time','title']:sheet==='teams'?['id','name','group']:sheet==='navigation'?['label','link']:(sheet==='pages'||sheet==='brackets')?['id','title']:sheet==='scores'?['0','1','2']:['0','2'];
+   const req=sheet==='articles'?['id','title','body']:sheet==='games'?['id','sport','date','time','title']:sheet==='teams'?['id','name','group']:sheet==='navigation'?['label','link']:(sheet==='pages'||sheet==='brackets')?['id','title']:sheet==='media'?['id','sport','title']:sheet==='scores'?['0','1','2']:['0','2'];
    if(req.some(k=>typeof row[k]!=='string'||!row[k].trim()))return prefix+'Fill in '+req.join(', ')+'.';
    if(fields.includes('id')){if(!slug(row.id)||ids.has(row.id))return prefix+'IDs must be unique lowercase letters, numbers, or hyphens.';ids.add(row.id)}
    if(!allowedLink(row.link)||!allowedLink(row.url)||!allowedLink(row.host)||row.image&&!(/^\/media\/[a-z0-9/_.-]+$/i.test(row.image)&&!row.image.includes('..')||/^https:\/\//i.test(row.image)&&allowedLink(row.image)))return prefix+'Invalid link. Use an HTTPS URL or a site anchor.';
@@ -91,14 +92,14 @@ export class BucsWebEditor {
  constructor(ctx){this.ctx=ctx;this.db=ctx.storage}
  async fetch(req){
   const now=Date.now(),url=new URL(req.url),action=url.pathname.slice(ROUTES.length);
-  if(req.method==='GET'&&action==='content.js')return contentJs((await this.db.get('site'))?.data??fallback);
+  if(req.method==='GET'&&action==='content.js')return contentJs({...fallback,...(await this.db.get('site'))?.data});
   const account=await this.db.get('owner');
   const sessionId=(req.headers.get('Cookie')??'').match(/(?:^|;\s*)__Host-bucsweb=([a-f0-9]{64})(?:;|$)/)?.[1];
   const sessionKey=sessionId?'session:'+await digest(sessionId):'';
   const session=sessionKey?await this.db.get(sessionKey):null;
   const signed=account&&session?.expiry>now&&session.epoch===account.epoch;
   if(req.method==='GET'&&action==='session')return json({signedIn:!!signed,setup:!account,...(signed?{username:OWNER,email:account.email}:{})});
-  if(req.method==='GET'&&action==='site'&&signed){const doc=await this.db.get('site');return json(doc??{version:0,data:fallback});}
+  if(req.method==='GET'&&action==='site'&&signed){const doc=await this.db.get('site');return json(doc?{...doc,data:{...fallback,...doc.data}}:{version:0,data:fallback});}
   if(req.method!=='POST')return fail(signed?'Not found.':'Please sign in.',signed?404:401);
   const limit=action==='save'?maxSize+10000:8000;
   if(!req.body||Number(req.headers.get('Content-Length')??0)>limit)return fail('Request too large.',413);

@@ -19,6 +19,7 @@ const cleanToken=location.hash.slice(1);if(cleanToken)history.replaceState(null,
 const tabs={
  articles:['Articles',[['title','Headline'],['date','Article Date','date'],['publishedTime','Publication Time (Central, Optional)','time'],['sport','Sport Or Category','category'],['tag','Display Category'],['tags','Tags (Comma-Separated)'],['deck','Short Summary','textarea'],['headline','Optional Inside Headline'],['body','Article Body','textarea'],['link','Optional Button Link'],['action','Button Label'],['id','Article Link ID']]],
  games:['Game Schedules',[['title','Matchup Or Event'],['date','Date','date'],['sport','Sport','sport'],['time','Time Or Status'],['place','Venue Or Home / Away'],['label','Optional Display Date'],['url','Optional Event Link'],['sourceLabel','Event Link Label'],['id','Event ID']]],
+ media:['Photos & Media',[['title','Title'],['sport','Sport Or Category','category'],['caption','Caption'],['image','Image URL'],['alt','Image Description For Screen Readers'],['link','Optional Gallery, Video, Or Article Link'],['id','Media ID']]],
  brackets:['Brackets',[['title','Bracket Title'],['category','Sport Or Category'],['intro','Short Description'],['image','Bracket Image URL'],['alt','Image Description For Screen Readers'],['host','Host Link (If No BucsWeb Bracket)'],['id','Bracket ID']]],
  navigation:['Menus',[['label','Menu Label'],['link','Destination Link'],['group','Menu Group']]],
  teams:['Sports & Coaches',[['name','Sport Name'],['group','Season Or Menu Group'],['coach','Head Coach'],['id','Sport Link ID']]],
@@ -67,12 +68,13 @@ function account(){
  button(app,'Back To Editor',render);
 }
 function display(row){
- const key=section==='articles'?'title':section==='games'?'title':(section==='pages'||section==='brackets')?'title':section==='teams'?'name':section==='navigation'?'label':section==='scores'?'2':section==='softball'?'1':'2';
+ const key=section==='articles'?'title':section==='games'?'title':(section==='pages'||section==='brackets'||section==='media')?'title':section==='teams'?'name':section==='navigation'?'label':section==='scores'?'2':section==='softball'?'1':'2';
  return [row[key]||'Untitled',row.date??(Array.isArray(row)?row[0]:'')].filter(Boolean).join(' · ');
 }
 function newRow(){
  if(section==='articles')return {id:'article-'+slug(),title:'',date:localDate(),tag:'News',sport:'community',body:''};
  if(section==='games')return {id:'game-'+slug(),sport:doc.data.teams[0]?.id??'',date:localDate(),time:'Time TBD',title:''};
+ if(section==='media')return {id:'media-'+slug(),sport:'community',title:''};
  if(section==='brackets')return {id:'bracket-'+slug(),title:'',category:'Tournament'};
  if(section==='pages')return {id:'page-'+slug(),title:''};
  if(section==='teams')return {id:'sport-'+slug(),name:'',group:'Other'};
