@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="bucsweb-preview" content="2026-12-10-preview-v23">
+<meta name="bucsweb-preview" content="2026-12-10-preview-v24">
 <meta name="theme-color" content="#121110">
 <title>Tonkawa BucsWeb | Site Preview</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -173,7 +173,7 @@ const newsView=tag=>{
   (chosen.length?grid(chosen.map(storyCard)):blank('No Stories With This Tag','Choose another tag or go back to all news.'));
 };
 const storyCard=s=>s?card(s.tag,s.title,s.deck+(s.date?'<br><span class="story-date">'+storyDate(s)+'</span>':''),'#story/'+s.id):'';
-const poster=()=>'<figure class="lead-poster"><img src="/media/2026-football-season.png" width="911" height="910" alt="Tonkawa BucsWeb season poster: 2026, A Season To Remember, 11–2 State Semifinalists"><figcaption>2026 season poster · Tonkawa BucsWeb</figcaption></figure>';
+const poster=()=>'<figure class="lead-poster"><img src="/media/2026-football-season.png" width="911" height="910" alt="Tonkawa BucsWeb season poster: 2026, A Season To Remember, 11–2 State Semifinalists"><figcaption>Buccaneer Field</figcaption></figure>';
 const seasonData=()=>football2026.filter(row=>typeof row[4]==='number'&&typeof row[5]==='number'&&!/Scrimmage/.test(row[3]));
 const seasonResults=()=>'<section id="season-results"><h2>Game-By-Game Results</h2><div class="result-wrap" tabindex="0" aria-label="Scrollable season results"><table class="season-table"><caption>2026 Tonkawa Football · Scores List Tonkawa First</caption><thead><tr><th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Result</th></tr></thead>'+[ ['Regular Season',seasonData().filter(r=>!playoff(r))],['State Playoffs',seasonData().filter(playoff)] ].map(([label,rows])=>'<tbody><tr><th colspan="3" scope="rowgroup">'+label+'</th></tr>'+rows.map(r=>'<tr><td><time datetime="'+r[0]+'">'+r[1]+'</time></td><th scope="row">'+r[2]+'</th><td>'+(r[4]>r[5]?'W ':r[4]===r[5]?'T ':'L ')+r[4]+'–'+r[5]+'</td></tr>').join('')+'</tbody>').join('')+'</table></div></section>';
 const playoff=r=>/First Round|Quarterfinal|Semifinal|State Final/.test(r[3]);
