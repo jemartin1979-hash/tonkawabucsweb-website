@@ -18,7 +18,7 @@ let doc=null,owner=null,section='articles',sel=-1,dirty=false;
 const cleanToken=location.hash.slice(1);if(cleanToken)history.replaceState(null,'',location.pathname);
 const tabs={
  articles:['Articles',[['title','Headline'],['date','Article Date','date'],['publishedTime','Publication Time (Central, Optional)','time'],['sport','Sport Or Category','category'],['tag','Display Category'],['tags','Tags (Comma-Separated)'],['deck','Short Summary','textarea'],['headline','Optional Inside Headline'],['body','Article Body','textarea'],['link','Optional Button Link'],['action','Button Label'],['id','Article Link ID']]],
- games:['Game Schedules',[['title','Matchup Or Event'],['date','Date','date'],['sport','Sport','sport'],['time','Time Or Status'],['place','Venue Or Home / Away'],['label','Optional Display Date'],['url','Optional Event Link'],['sourceLabel','Event Link Label'],['id','Event ID']]],
+ games:['Game Schedules',[['title','Matchup Or Event'],['date','Date','date'],['sport','Sport','sport'],['time','Time, Status, Or Final Score'],['place','Venue Or Home / Away'],['label','Optional Display Date'],['url','Optional Event Link'],['sourceLabel','Event Link Label'],['id','Event ID']]],
  media:['Photos & Media',[['title','Title'],['sport','Sport Or Category','category'],['caption','Caption'],['image','Image URL'],['alt','Image Description For Screen Readers'],['link','Optional Gallery, Video, Or Article Link'],['id','Media ID']]],
  brackets:['Brackets',[['title','Bracket Title'],['category','Sport Or Category'],['intro','Short Description'],['image','Bracket Image URL'],['alt','Image Description For Screen Readers'],['host','Host Link (If No BucsWeb Bracket)'],['id','Bracket ID']]],
  navigation:['Menus',[['label','Menu Label'],['link','Destination Link'],['group','Menu Group']]],
@@ -101,6 +101,7 @@ function render(){
   if(sel<0||sel>=rows.length)sel=0;
   const rowSelect=field(shell,'row','Choose An Entry',String(sel),'select',rows.map((r,i)=>[String(i),display(r)]));rowSelect.onchange=()=>{sel=Number(rowSelect.value);render()};
   const row=rows[sel],g=div(shell,'grid');
+  if(section==='games'||section==='boysWrestling'||section==='girlsWrestling')add(shell,'p','To count a final toward the team record, edit the schedule entry and enter a result such as Final · W 60–52 or Final · L 39–51, with Tonkawa’s score first. A Scoreboard entry by itself does not change the schedule record.').className='muted';
   if(section==='articles')add(shell,'p','Tags control where articles appear. Examples: Football, Basketball, Highlight, Spotlight. Use commas between tags.').className='muted';
   if(section==='articles'||section==='pages')add(shell,'p','Use blank lines for paragraphs and ## for headings. To place an image, add a line like ![Description](https://example.com/photo.jpg).').className='muted';
   if(section==='pages')add(shell,'p','To place this page in a menu, add a destination such as #page/'+row.id+' under Menus.').className='muted';

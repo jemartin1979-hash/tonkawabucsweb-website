@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="bucsweb-preview" content="2026-12-10-preview-v32">
+<meta name="bucsweb-preview" content="2026-12-10-preview-v33">
 <meta name="theme-color" content="#121110">
 <title>Tonkawa BucsWeb | Site Preview</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -30,6 +30,7 @@ dialog.external-dialog{color:#fff5ed;background:#241b16;border:1px solid #77513a
 
 .bracket-thumb{display:block;padding:0;background:transparent;border:0;text-align:left;border-radius:.45rem;width:100%;margin-top:.75rem}.bracket-thumb .bracket{margin:0}.bracket-thumb:hover .bracket,.bracket-thumb:focus-visible .bracket{border-color:#ff9456}.bracket-thumb-label{display:block;margin-top:.4rem;color:#ffb483;font-size:.86rem;text-decoration:underline}.bracket-viewer{width:min(92vw,1100px);max-width:calc(100vw - 1.5rem);max-height:88vh;margin:auto;padding:0;border:1px solid #78543d;border-radius:.8rem;background:#201915;color:#fff2e9;overscroll-behavior:contain}.bracket-viewer[open]{display:flex;flex-direction:column}.bracket-viewer::backdrop{background:#080605db}.bracket-viewer-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem;padding:.8rem 1rem;border-bottom:1px solid #4f3728}.bracket-viewer-head h2{font-size:clamp(1.05rem,3vw,1.45rem);margin:0}.bracket-viewer-head p{font-size:.83rem;color:#d6b7a3;margin:.2rem 0 0}.bracket-viewer-controls{display:flex;align-items:center;gap:.38rem;flex-wrap:wrap}.bracket-viewer-controls button{padding:.4rem .6rem}.bracket-viewer-controls output{font-variant-numeric:tabular-nums;font-size:.86rem;min-width:3.2em;text-align:center}.bracket-viewer-controls form{margin:0}.bracket-scroll{min-height:0;overflow:auto;background:#160f0b;scrollbar-gutter:stable;overscroll-behavior:contain}.bracket-scroll img{display:block;height:auto;width:100%;max-width:none}.bracket-scroll:focus-visible{outline:2px solid #ffac77;outline-offset:-2px}@media(max-width:560px){.bracket-viewer{width:94vw;max-height:84vh}.bracket-viewer-head{padding:.65rem;gap:.45rem}.bracket-viewer-controls button{padding:.32rem .52rem}}
 .score-feature{display:flow-root}.score-feature .article-photo{float:right;width:clamp(210px,34%,390px);margin:.25rem 0 1rem clamp(.9rem,3vw,1.8rem)}.article-photo img{display:block;width:100%;height:auto;border-radius:.45rem}@media(max-width:680px){.score-feature .article-photo{float:none;width:min(100%,26rem);margin:1.05rem auto}}
+.schedule-header .schedule-record{margin:.35rem auto 0;color:var(--text,#fff3eb)}
 </style>
 </head>
 <body>
@@ -101,11 +102,28 @@ const boysWrestling=cmsRows("boysWrestling",[["26-12-08","Newkirk","7:00 p.m. CT
 const girlsWrestling=cmsRows("girlsWrestling",[["27-02-02","Hennessey","6:00 p.m. CT","Away"]].map(([day,...rest])=>['20'+day,...rest]));
 function dateLabel(date){return new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));}
 const scheduleRow=(date,label,title,location,detail,link='',linkLabel='')=>'<article class="card event schedule-event"><time class="schedule-card-date" datetime="'+date+'">'+label+'</time><div><h3>'+title+'</h3>'+(location?'<p>'+location+'</p>':'')+'</div><div class="schedule-value"><strong class="score-outcome">'+(detail||'Time TBD')+'</strong>'+(link?src(link,linkLabel):'')+'</div></article>';
-const scheduleHeader=(tag,title,summary='')=>'<div class="section-intro schedule-header"><p class="kicker">'+tag+'</p><h2>'+title+'</h2>'+(summary?'<p>'+summary+'</p>':'')+'</div>';
+const scheduleHeader=(tag,title,summary='',record='',recordLabel='Season Record')=>'<div class="section-intro schedule-header"><p class="kicker">'+tag+'</p><h2>'+title+'</h2>'+(summary?'<p>'+summary+'</p>':'')+(record?'<p class="schedule-record"><strong>'+recordLabel+': '+record+'</strong></p>':'')+'</div>';
 const resultLine=(us,them)=>us==null?'':(us>them?'W':us===them?'T':'L')+' '+us+'–'+them;
+const skipResult=s=>/\b(scrimmage|exhibition|postponed|cancel(?:led|ed)|rainout|junior varsity|jv)\b/i.test(s);
+const matchOutcome=(us,them)=>Number.isInteger(us)&&Number.isInteger(them)&&us>=0&&them>=0?(us>them?'W':us<them?'L':'T'):'';
+const recordFrom=outcomes=>{
+ const counts={W:0,L:0,T:0};
+ for(const result of outcomes)if(Object.hasOwn(counts,result))counts[result]++;
+ return counts.W+counts.L+counts.T?counts.W+'–'+counts.L+(counts.T?'–'+counts.T:''):'';
+};
+const finalOutcome=(entry,context='')=>{
+ const text=String(entry??'').trim();
+ if(skipResult(text+' '+context))return '';
+ const m=text.match(/^(?:(Final)\s*[·:–—-]?\s*)?([WLT])?\s*(\d{1,3})\s*[-–—]\s*(\d{1,3})(?:\s+\(?\d*OT\)?)?$/i);
+ if(!m||(!m[1]&&!m[2]))return '';
+ const outcome=matchOutcome(Number(m[3]),Number(m[4]));
+ return !m[2]||m[2].toUpperCase()===outcome?outcome:'';
+};
+const fixtureRecord=(sport,from,to)=>recordFrom(allFixtures.filter(e=>e.sport===sport&&e.date>=from&&e.date<=to).map(e=>finalOutcome(e.time,e.title+' '+e.place)));
+const baseballHeader=()=>{const coach=teamCoach('baseball','');return scheduleHeader('2027 Baseball','Baseball Schedule',coach?'Head Coach: '+coach:'',fixtureRecord('baseball','2027-01-01','2027-12-31'));};
 const archiveRows=(rows,dates,render)=>rows.filter(row=>!dates||row[0]===dates).map(render).join('')||blank('No Event On This Date','Clear the date filter to see the schedule.');
-const softballSchedule=(date='')=>'<section>'+scheduleHeader('Completed Season','2026 Fastpitch Schedule &amp; Results','<strong>19–13 Overall</strong><br>Head Coach: '+teamCoach('softball','Tori Green'))+'<div class="schedule-list">'+archiveRows(softball2026,date,([day,op,stage,bucs,opp])=>scheduleRow(day,dateLabel(day),op,stage,bucs==null?'Rainout':resultLine(bucs,opp)))+'</div></section>';
-const wrestlingGroup=(team,coach,rows,date)=>'<section>'+scheduleHeader('2026–27 Wrestling',team+' Wrestling Schedule','Head Coach: '+coach)+'<div class="schedule-list">'+archiveRows(rows,date,([day,op,time,site])=>scheduleRow(day,dateLabel(day),op,site,time))+'</div></section>';
+const softballSchedule=(date='')=>'<section>'+scheduleHeader('Completed Season','2026 Fastpitch Schedule &amp; Results','Head Coach: '+teamCoach('softball','Tori Green'),recordFrom(softball2026.map(row=>skipResult(row[1]+' '+row[2])?'':matchOutcome(row[3],row[4]))))+'<div class="schedule-list">'+archiveRows(softball2026,date,([day,op,stage,bucs,opp])=>scheduleRow(day,dateLabel(day),op,stage,bucs==null?'Rainout':resultLine(bucs,opp)))+'</div></section>';
+const wrestlingGroup=(team,coach,rows,date)=>'<section>'+scheduleHeader('2026–27 Wrestling',team+' Wrestling Schedule','Head Coach: '+coach,recordFrom(rows.map(([day,op,time,site])=>/\btournament\b/i.test(op+' '+site)&&!/\bdual\b/i.test(op+' '+site)?'':finalOutcome(time,op+' '+site))),'Dual Record')+'<div class="schedule-list">'+archiveRows(rows,date,([day,op,time,site])=>scheduleRow(day,dateLabel(day),op,site,time))+'</div></section>';
 const wrestlingSchedules=(date='')=>'<div class="grid two">'+wrestlingGroup('Boys',teamCoach('wrestling','Blake Skidgel / Chase Pfluger').split(' / ')[0],boysWrestling,date)+wrestlingGroup('Girls',teamCoach('wrestling','Blake Skidgel / Chase Pfluger').split(' / ').at(-1),girlsWrestling,date)+'</div>';
 
 const allFixtures=(cms?.games?cms.games.map(gameFromCms):[...previews,...basketballFixtures,...baseball2027].sort((a,b)=>a.date.localeCompare(b.date))).sort((a,b)=>a.date.localeCompare(b.date));
@@ -127,7 +145,9 @@ const football2026=cmsRows("football",[
  ['2026-11-20','Nov. 20','At Pocola','Quarterfinal',52,28],
  ['2026-12-04','Dec. 4','Vs. Pawhuska','State Semifinal · Cushing',22,29]
 ]);
-const footballTable=(rows=football2026,summary=true)=>'<section aria-label="2026 Football Schedule And Results">'+(summary?scheduleHeader('Completed Season','2026 Football Schedule &amp; Results','<strong>11–2 Overall · 6–1 District · State Semifinalist</strong><br>Head Coach: '+teamCoach('football','Trenton Harmon')):'')+'<div class="schedule-list">'+(rows.length?rows.map(([date,label,op,stage,forBucs,against,time])=>scheduleRow(date,label,op,stage,forBucs==null?time:resultLine(forBucs,against))).join(''):blank('No Football Game On This Date','Clear the date filter to see the whole season.'))+'</div></section>';
+const footballRecord=(district=false)=>recordFrom(football2026.filter(row=>!skipResult(row[2]+' '+row[3])&&(!district||/^District\b/i.test(row[3]))).map(row=>matchOutcome(row[4],row[5])));
+const footballRecordSummary=()=>{const overall=footballRecord(),district=footballRecord(true);return overall?[overall+' Overall',district&&district+' District','State Semifinalist'].filter(Boolean).join(' · '):'';};
+const footballTable=(rows=football2026,summary=true)=>'<section aria-label="2026 Football Schedule And Results">'+(summary?scheduleHeader('Completed Season','2026 Football Schedule &amp; Results','Head Coach: '+teamCoach('football','Trenton Harmon'),footballRecordSummary()):'')+'<div class="schedule-list">'+(rows.length?rows.map(([date,label,op,stage,forBucs,against,time])=>scheduleRow(date,label,op,stage,forBucs==null?time:resultLine(forBucs,against))).join(''):blank('No Football Game On This Date','Clear the date filter to see the whole season.'))+'</div></section>';
 const boysCrossCountry2026=cmsRows("boysCrossCountry",[["2026-08-15","Aug. 15","Enid","9:00 a.m. CT"],["2026-08-22","Aug. 22","Alva","8:00 a.m. CT"],["2026-09-05","Sept. 5","Watonga","8:00 a.m. CT"],["2026-09-10","Sept. 10","Tonkawa","10:00 a.m. CT"],["2026-09-19","Sept. 19","Carl Albert Pre-State","9:00 a.m. CT"],["2026-10-01","Oct. 1","OBU","4:00 p.m. CT"],["2026-10-10","Oct. 10","Stroud","9:00 a.m. CT"],["2026-10-17","Oct. 17","OSSAA Regional Tournament","10:00 a.m. CT"]]);
 const girlsCrossCountry2026=cmsRows("girlsCrossCountry",boysCrossCountry2026.map(([date,label,meet,time])=>[date,label,meet,({"2026-09-05":"9:00 a.m. CT","2026-09-19":"10:00 a.m. CT","2026-10-10":"10:00 a.m. CT"}[date]||time)]));
 const crossCountryTable=(team,rows)=>'<section aria-label="2026 '+team+' Cross Country Schedule">'+scheduleHeader('Completed Season','2026 '+team+' Cross Country Schedule','Head Coach: '+teamCoach('cross-country','Kari Widener'))+'<div class="schedule-list">'+(rows.length?rows.map(([date,label,meet,time])=>scheduleRow(date,label,meet,'Meet',time)).join(''):blank('No Meet On This Date','Clear the date filter to see the whole season.'))+'</div></section>';
@@ -236,7 +256,7 @@ function schedule(start=''){
 const basketballSchedule=(date='')=>'<div class="grid two">'+['boys-basketball','girls-basketball'].filter(id=>Object.hasOwn(sports,id)).map(id=>{
  const rows=allFixtures.filter(e=>e.sport===id&&(!date||e.date===date));
  const coach=teamCoach(id,coaches[id]);
- return '<section>'+scheduleHeader('2026–27 Basketball',sports[id]+' Schedule',coach?'Head Coach: '+coach:'')+'<div class="schedule-list">'+(rows.length?rows.map(event).join(''):blank('No Games Listed','Try another date or check back for schedule updates.'))+'</div></section>';
+ return '<section>'+scheduleHeader('2026–27 Basketball',sports[id]+' Schedule',coach?'Head Coach: '+coach:'',fixtureRecord(id,'2026-07-01','2027-06-30'))+'<div class="schedule-list">'+(rows.length?rows.map(event).join(''):blank('No Games Listed','Try another date or check back for schedule updates.'))+'</div></section>';
 }).join('')+'</div>';
 function filter(){
  const s=document.getElementById('filter-sport').value,d=document.getElementById('filter-date').value;
@@ -246,7 +266,7 @@ function filter(){
  if(s==='cross-country'){document.getElementById('event-results').innerHTML=bothCrossCountry(d)+(cms?.games?allFixtures.filter(e=>e.sport===s&&(!d||e.date===d)).map(event).join(''):'');return;}
  if(s==='football'){document.getElementById('event-results').innerHTML=footballTable(football2026.filter(row=>!d||row[0]===d))+(cms?.games?allFixtures.filter(e=>e.sport===s&&(!d||e.date===d)).map(event).join(''):'');return;}
  const list=allFixtures.filter(e=>(!s||e.sport===s)&&(!d||e.date===d)&&(s||d||e.date>='2026-12-10'));
- document.getElementById('event-results').innerHTML=(s==='baseball'?baseballNote():'')+(list.length?('<p class="result">'+list.length+' '+(list.length===1?'Game':'Games')+'</p><div class="schedule-list">'+list.map(event).join('')+'</div>'):blank('No Games In This Preview Match','Try clearing the filters or check the official school calendar.'));
+ document.getElementById('event-results').innerHTML=(s==='baseball'?baseballHeader()+baseballNote():'')+(list.length?('<p class="result">'+list.length+' '+(list.length===1?'Game':'Games')+'</p><div class="schedule-list">'+list.map(event).join('')+'</div>'):blank('No Games In This Preview Match','Try clearing the filters or check the official school calendar.'));
 }
 
 const defaultMedia=[{"id":"season-poster-2026","sport":"football","title":"2026 Football Season Poster","caption":"11–2 and back in the state semifinals.","image":"/media/2026-football-season.png","link":"#story/season","alt":"Tonkawa BucsWeb 2026 football season poster."},{"id":"garber-bracket-2026","sport":"basketball","title":"Garber Basketball Tournament Bracket","caption":"BucsWeb’s boys’ and girls’ tournament graphic.","image":"","link":"#brackets","alt":""}];
@@ -277,7 +297,7 @@ function renderSportSchedule(id){
  const name=sports[id], relevant=allFixtures.filter(e=>e.sport===id);
  const archive={football:()=>footballTable(),softball:()=>softballSchedule(),wrestling:()=>wrestlingSchedules(),'cross-country':()=>bothCrossCountry()};
  const body=id==='basketball'?tournamentNote()+basketballSchedule():Object.hasOwn(archive,id)?archive[id]()+((cms?.games&&relevant.length)?scheduleHeader('Games &amp; Events','Additional Games &amp; Events')+'<div class="schedule-list">'+relevant.map(event).join('')+'</div>':''):
- (id==='baseball'?baseballNote():'')+scheduleHeader('Games &amp; Events',name+' Schedule')+(relevant.length?'<div class="schedule-list">'+relevant.map(event).join('')+'</div>':blank('No Games Listed','Check back for schedule updates.'));
+ (id==='baseball'?baseballHeader()+baseballNote():scheduleHeader('Games &amp; Events',name+' Schedule'))+(relevant.length?'<div class="schedule-list">'+relevant.map(event).join('')+'</div>':blank('No Games Listed','Check back for schedule updates.'));
  return '<div class="actions">'+btn('#schedule/'+id,'Filter By Date')+btn(SCHOOL,'School Athletics',true)+'</div>'+body;
 }
 function sport(route){
