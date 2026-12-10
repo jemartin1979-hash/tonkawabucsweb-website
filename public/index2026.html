@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="bucsweb-preview" content="2026-12-10-preview-v13">
+<meta name="bucsweb-preview" content="2026-12-10-preview-v14">
 <meta name="theme-color" content="#121110">
 <title>Tonkawa BucsWeb | Site Preview</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -21,6 +21,7 @@ main{min-height:50vh;padding:1.4rem 0 3rem}.hero,.card,.section-intro,.note{bord
 @media(max-width:495px){.wrap{width:calc(100% - 1.25rem)}.mast{flex-wrap:wrap}.mast form{width:100%}.mast input{max-width:none;flex:1}.grid,.grid.two{grid-template-columns:1fr}nav{gap:0}nav>a,summary{font-size:.87rem;padding:.52rem .48rem}.menu .drop{max-width:calc(100vw - 1.25rem);min-width:min(17rem,85vw)}nav{position:relative}details.menu{position:static}.menu .drop,.menu .drop.right{left:0;right:0;top:100%;min-width:0;max-width:none}.event{gap:.55rem}.hero h1{font-size:3.08rem}.preview .wrap{row-gap:0}}
 
 .story-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,31%);gap:clamp(22px,4vw,50px);align-items:start}.score-feature{max-width:78ch}.score-feature p{line-height:1.65}.score-feature h2{margin:1.55em 0 .55em}.score-feature figure{margin:1.6rem 0}.story-layout .lead-poster{grid-column:2;grid-row:1;position:sticky;top:7.75rem;margin:0}.lead-poster img{display:block;width:100%;height:auto;border-radius:.7rem}.lead-poster figcaption,.chart figcaption{color:var(--muted,#bdb0a8);font-size:.87rem;margin-top:.6rem}.story-date{margin:.2rem 0 1rem;color:var(--muted,#bdb0a8);font-size:.9rem}.result-wrap{overflow-x:auto}.season-table{border-collapse:collapse;width:100%;min-width:360px}.season-table caption{text-align:left;font-weight:700;font-size:1.05rem;padding:.85rem 0 .65rem}.season-table th,.season-table td{padding:.52rem .65rem;text-align:left;border-bottom:1px solid var(--line,#493b31)}.season-table thead{background:#251c17}.season-table td:last-child,.season-table th:last-child{text-align:right;font-variant-numeric:tabular-nums}.chart-bars{display:grid;gap:.35rem;list-style:none;padding:0}.chart-bars li{display:grid;grid-template-columns:6rem minmax(0,1fr) 2rem;align-items:center;gap:.55rem;font-size:.83rem}.chart-bars .track{display:block;background:#31221a;border-radius:3px;height:.6rem}.chart-bars .bar{display:block;height:100%;background:#ff812e;border-radius:3px}.chart-bars b{text-align:right;font-variant-numeric:tabular-nums}.story-anchor-nav{display:flex;gap:.6rem 1rem;flex-wrap:wrap;font-size:.9rem}.story-anchor-nav button{background:none;border:none;color:#ffaf79;text-decoration:underline;padding:0;font:inherit;cursor:pointer}.score-feature [id]{scroll-margin-top:9rem}@media(max-width:730px){.story-layout{display:flex;flex-direction:column;gap:1rem}.story-layout .lead-poster{position:static;order:-1;max-width:26rem}.season-table th,.season-table td{padding:.48rem .4rem}}
+dialog.external-dialog{color:#fff5ed;background:#241b16;border:1px solid #77513a;border-radius:1rem;width:min(90vw,460px);padding:clamp(1rem,5vw,1.8rem)}dialog.external-dialog::backdrop{background:#080605b8}dialog.external-dialog h2{margin:.2rem 0 .8rem;line-height:1.15}.external-dialog .destination{color:#ffbe92;overflow-wrap:anywhere}.external-dialog .actions{display:flex;gap:.65rem;flex-wrap:wrap;margin-top:1.1rem}
 </style>
 </head>
 <body>
@@ -38,6 +39,7 @@ main{min-height:50vh;padding:1.4rem 0 3rem}.hero,.card,.section-intro,.note{bord
   </nav>
 </div></header>
 <main id="content" class="wrap" tabindex="-1"><noscript>This preview uses JavaScript for navigation and schedule filters. Enable JavaScript or see <a href="https://www.tonkawa.k12.ok.us/page/athletics">Tonkawa Public Schools Athletics</a>.</noscript><div id="view"></div></main>
+<dialog class="external-dialog" id="external-leave" aria-labelledby="external-title" aria-describedby="external-description"><h2 id="external-title">You’re Leaving Tonkawa BucsWeb</h2><p id="external-description">This link opens a website that isn’t run by Tonkawa BucsWeb.</p><p class="destination" id="external-destination"></p><div class="actions"><form method="dialog"><button type="submit" class="secondary" autofocus>Stay On BucsWeb</button></form><a class="btn" id="external-continue" rel="noopener noreferrer">Continue To Site</a></div></dialog>
 <footer><div class="wrap"><div><strong>BUC COUNTRY • TOGETHER</strong><div class="fine">Tonkawa BucsWeb is independent of Tonkawa Public Schools.</div></div><div><a href="#about">About BucsWeb</a> &nbsp;·&nbsp; <a href="https://www.tonkawa.k12.ok.us/page/athletics">School Athletics</a></div></div></footer>
 <script>
 'use strict';
@@ -186,6 +188,31 @@ function search(q){
  return intro('Find Coverage','Search Results','Results For “'+escapeHTML(input)+'”')+(sportsMatches.length||matches.length||events.length?grid([...sportsMatches.map(sportCard),...matches.map(storyCard),...events.map(e=>card(sports[e.sport],e.title,e.label+' · '+e.time,e.sport==='baseball'?'#sport/baseball':'#brackets',e.sport==='baseball'?'View Schedule':'View Bracket'))]):blank('No Matches','Try a team name, sport, or event.'));
 }
 function notFound(){return intro('BucsWeb Preview','Page Not Found','This preview link does not match a section.')+btn('#home','Back To Home');}
+
+const externalDialog=document.getElementById('external-leave');
+let externalTrigger=null;
+function decorateExternalLinks(){
+ const own=['tonkawabucsweb.com','www.tonkawabucsweb.com',location.hostname];
+ for(const a of document.querySelectorAll('a[href]')){
+  if(a.id==='external-continue'||a.dataset.externalDestination||a.hasAttribute('download'))continue;
+  let u;try{u=new URL(a.getAttribute('href'),location.href);}catch{continue;}
+  if(!['http:','https:'].includes(u.protocol)||own.includes(u.hostname))continue;
+  a.dataset.externalDestination=u.href;
+  a.setAttribute('href','/leaving?to='+encodeURIComponent(u.href));
+ }
+}
+externalDialog.addEventListener('close',()=>externalTrigger?.focus());
+document.addEventListener('click',e=>{
+ const a=e.target.closest?.('a[data-external-destination]');
+ if(!a||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||typeof externalDialog.showModal!=='function')return;
+ e.preventDefault();externalTrigger=a;
+ const destination=new URL(a.dataset.externalDestination), next=document.getElementById('external-continue');
+ document.getElementById('external-destination').textContent=destination.hostname;
+ next.href=destination.href;next.target=a.target||'_self';
+ if(!externalDialog.open)externalDialog.showModal();
+});
+document.getElementById('external-continue').addEventListener('click',()=>externalDialog.close());
+
 function show(move=true){
  const raw=location.hash.slice(1)||'home';
  if(raw==='content')return;
@@ -223,6 +250,7 @@ function show(move=true){
   document.getElementById('save-note').onclick=()=>{try{localStorage.setItem('bucsweb-preview-notes-v1',feedback.value);status.textContent='Saved in this browser.';}catch{status.textContent='This browser blocked local storage. Copy your notes instead.';}};
   document.getElementById('copy-note').onclick=async()=>{try{await navigator.clipboard.writeText(feedback.value);status.textContent='Copied.';}catch{feedback.focus();feedback.select();status.textContent='Selected. Use your device’s Copy command.';}};
  }
+ decorateExternalLinks();
  if(move){document.getElementById('content').focus({preventScroll:true});window.scrollTo(0,0);}
 }
 document.getElementById('search').addEventListener('submit',e=>{e.preventDefault();const url='#search/'+encodeURIComponent(document.getElementById('q').value.trim());if(location.hash===url)show();else location.hash=url;});
