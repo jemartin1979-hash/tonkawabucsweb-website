@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="bucsweb-preview" content="2026-12-10-preview-v19">
+<meta name="bucsweb-preview" content="2026-12-10-preview-v20">
 <meta name="theme-color" content="#121110">
 <title>Tonkawa BucsWeb | Site Preview</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -26,6 +26,7 @@ dialog.external-dialog{color:#fff5ed;background:#241b16;border:1px solid #77513a
 .schedule-header{text-align:center;margin:1.1rem auto .85rem}.schedule-header p{margin:.3rem auto;text-align:center}.schedule-header h2{margin:.25rem 0}.schedule-list{display:grid;gap:.6rem}.schedule-list>.event+.event{margin-top:0}.schedule-card-date{display:block}.schedule-value{text-align:right;display:grid;gap:.3rem;justify-items:end;white-space:normal}.schedule-value a{font-size:.82rem}@media(max-width:565px){.schedule-event{grid-template-columns:5.25rem minmax(0,1fr);gap:.45rem .7rem}.schedule-value{grid-column:2;text-align:left;justify-items:start}.schedule-event time{grid-row:span 2;align-self:start}}
 .article-tags{display:flex;flex-wrap:wrap;gap:.45rem;margin:.55rem 0 1.05rem}.article-tags a{border:1px solid #6a4936;border-radius:1rem;padding:.25rem .6rem;font-size:.82rem;color:#ffb789;text-decoration:none}.article-tags a[aria-current="page"],.article-tags a:hover{background:#44291b;border-color:#ff9857}
 .sport-submenu{display:flex;gap:.45rem;flex-wrap:wrap;border-bottom:1px solid #5d4536;padding:0 0 .8rem;margin:0 0 1rem}.sport-submenu a{border:1px solid #775541;border-radius:.4rem;padding:.45rem .7rem;text-decoration:none;color:#ffe5d4}.sport-submenu a[aria-current="page"]{background:#ff8e44;color:#241008;border-color:#ff8e44;font-weight:800}.media-card h3{margin-top:.6rem}.media-card img{object-fit:contain;max-height:28rem;background:#130f0d}
+.feature-article{display:flow-root;max-width:none;padding:clamp(1rem,3vw,2rem)}.feature-article p{max-width:90ch}.feature-article .lead-poster{float:right;width:clamp(220px,32%,365px);margin:.25rem 0 1.25rem clamp(1rem,3vw,2rem)}.feature-article .chart,.feature-article #season-results{clear:both}.feature-article .chart-bars,.feature-article .result-wrap{max-width:64rem}@media(max-width:680px){.feature-article .lead-poster{float:none;width:min(100%,25rem);margin:1.25rem auto}}
 </style>
 </head>
 <body>
@@ -182,11 +183,11 @@ const bodyLine=p=>{
 const storyMarkup=s=>{
  const feature=s.body.includes('[season-poster]'), chunks=s.body.split(/\n\s*\n|\n(?=## )/);
  const body=chunks.flatMap(c=>c.split(/\n(?=\[(?:season-chart|season-results|season-poster)\])|(?<=\[season-(?:chart|results|poster)\])\n/)).filter(Boolean).map(c=>{
-  if(c==='[season-chart]')return seasonChart();if(c==='[season-results]')return seasonResults();if(c==='[season-poster]')return '';
+  if(c==='[season-chart]')return seasonChart();if(c==='[season-results]')return seasonResults();if(c==='[season-poster]')return poster();
   if(c.startsWith('## ')){const lines=c.split('\n'), heading=lines.shift().slice(3);return '<h2>'+escapeHTML(heading)+'</h2>'+lines.filter(Boolean).map(bodyLine).join('')}
   return c.split('\n').filter(Boolean).map(bodyLine).join('');
  }).join('');
- return intro(s.tag,s.title,s.deck)+(s.date?'<p class="story-date">By Tonkawa BucsWeb · '+storyDate(s)+'</p>':'')+tagLinks(storyTags(s))+(feature?'<div class="story-layout">':'')+'<article class="card score-feature">'+(feature?'<nav class="story-anchor-nav" aria-label="In This Story"><button type="button" data-story-jump="season-chart">Scoring Chart</button><button type="button" data-story-jump="season-results">Full Results</button></nav>':'')+(s.headline?'<h2>'+escapeHTML(s.headline)+'</h2>':'')+body+(s.link?btn(s.link,s.action||'Learn More'):'')+'</article>'+(feature?poster()+'</div>':'');
+ return intro(s.tag,s.title,s.deck)+(s.date?'<p class="story-date">By Tonkawa BucsWeb · '+storyDate(s)+'</p>':'')+tagLinks(storyTags(s))+ '<article class="card score-feature'+(feature?' feature-article':'')+'">'+(feature?'<nav class="story-anchor-nav" aria-label="In This Story"><button type="button" data-story-jump="season-chart">Scoring Chart</button><button type="button" data-story-jump="season-results">Full Results</button></nav>':'')+(s.headline?'<h2>'+escapeHTML(s.headline)+'</h2>':'')+body+(s.link?btn(s.link,s.action||'Learn More'):'')+'</article>';
 };
 const sportCard=([id,name])=>'<a class="card sport" href="#sport/'+id+'"><h3>'+name+'</h3><small>Open Sport Coverage →</small></a>';
 const game=e=>'<div class="game"><time datetime="'+e.ts+'">'+e.time+'</time><div><strong>'+e.title+'</strong><small>'+sports[e.sport]+'</small></div></div>';
