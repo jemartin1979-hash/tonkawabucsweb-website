@@ -3,10 +3,10 @@
     {
       "id": "lady-bucs-perry-garber-2026",
       "sport": "girls-basketball",
-      "tag": "Girls Basketball • Garber Invitational",
-      "title": "Lady Bucs Face Perry At The Garber Invitational",
-      "deck": "Watch the Tonkawa–Perry girls basketball broadcast from Garber High School.",
-      "body": "The Tonkawa Lady Bucs met Perry on Friday, Dec. 11, in the consolation round of the NextEra Energy Resources Invitational at Garber High School. Tonkawa dropped its opener to Ripley, 51–39, on Thursday, while Perry fell to host Garber, 62–16.\n\n## Watch The Broadcast\nGarberWolverines.TV has the game broadcast. [Watch Lady Bucs Vs. Perry](https://garberwolverines.tv/watch/33352/tonkawa-at-perry-girls-basketball-dec-11-2026).\n\n[View The BucsWeb Tournament Bracket](#brackets)",
+      "tag": "Girls Basketball • Tournament Recap",
+      "title": "Lady Bucs Beat Perry 58–16, Will Face Chisholm Saturday",
+      "deck": "Tonkawa plays Chisholm at 12:40 p.m. Saturday. The boys face Chisholm in Friday’s 4:40 p.m. semifinal.",
+      "body": "The Tonkawa Lady Bucs defeated Perry 58–16 on Friday, Dec. 11, in the consolation round of the NextEra Energy Resources Invitational at Garber High School. The win followed a 51–39 loss to Ripley in Thursday’s opener.\n\n## Lady Bucs Up Next\nTonkawa will face Chisholm in the consolation final at 12:40 p.m. Saturday, Dec. 12, at Garber High School. Chisholm advanced with a 47–41 win over Hominy.\n\n## Buccaneer Boys Play Friday At 4:40 P.M.\nThe Tonkawa boys take on Chisholm in Friday’s 4:40 p.m. semifinal at Garber High School. The Buccaneers opened the tournament with a 60–52 win over Hooker. [Watch The Boys’ Broadcast](https://garberwolverines.tv/watch/33358/tonkawa-at-chisholm-boys-basketball-dec-11-2026).\n\n## Watch The Lady Bucs Replay\n[Watch Tonkawa Vs. Perry On GarberWolverines.TV](https://garberwolverines.tv/watch/33352/tonkawa-at-perry-girls-basketball-dec-11-2026).",
       "link": "#brackets",
       "action": "View The BucsWeb Bracket",
       "date": "2026-12-11",
@@ -14,7 +14,8 @@
         "basketball",
         "girls-basketball",
         "tournament",
-        "broadcast"
+        "broadcast",
+        "results"
       ]
     },
     {
@@ -372,7 +373,7 @@
       "sport": "girls-basketball",
       "date": "2026-12-11",
       "label": "Fri, Dec. 11",
-      "time": "12:40 p.m. CT",
+      "time": "Final · W 58–16",
       "ts": "2026-12-11T12:40:00-06:00",
       "title": "Tonkawa Vs. Perry",
       "place": "Garber High School · Consolation",
@@ -395,11 +396,11 @@
     {
       "sport": "girls-basketball",
       "date": "2026-12-12",
-      "label": "Sat, Dec 12",
-      "time": "Time TBD",
-      "ts": "2026-12-12",
-      "title": "Garber Tournament",
-      "place": "Garber High School · Opponent And Time Depend On Bracket",
+      "label": "Sat, Dec. 12",
+      "time": "12:40 p.m.",
+      "ts": "2026-12-12T12:40:00-06:00",
+      "title": "Tonkawa Vs. Chisholm",
+      "place": "Garber High School · Consolation Final",
       "url": "https://files.smartsites.parentsquare.com/6315/2026_nextera_energy_resources_invitational_at_garber_______________-_sheet1_1.pdf",
       "sourceLabel": "Host Bracket",
       "id": "girls-basketball-2026-12-12-8"
@@ -1630,6 +1631,11 @@
   ],
   "scores": [
     [
+      "Dec. 11, 2026",
+      "Girls Basketball · Garber Invitational",
+      "Tonkawa 58, Perry 16"
+    ],
+    [
       "Dec. 10, 2026",
       "Boys Wrestling · Home Dual",
       "Bridge Creek 57, Tonkawa 14"
@@ -1676,8 +1682,8 @@
     {
       "id": "lady-bucs-perry-garber-broadcast-2026",
       "sport": "girls-basketball",
-      "title": "Lady Bucs Vs. Perry Broadcast",
-      "caption": "Dec. 11, 2026 · Garber Invitational girls basketball.",
+      "title": "Lady Bucs Vs. Perry Replay",
+      "caption": "Dec. 11, 2026 · Garber Invitational girls basketball. Tonkawa won 58–16.",
       "image": "",
       "link": "https://garberwolverines.tv/watch/33352/tonkawa-at-perry-girls-basketball-dec-11-2026",
       "alt": ""
