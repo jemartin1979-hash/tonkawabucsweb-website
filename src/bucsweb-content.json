@@ -1,6 +1,23 @@
 {
   "articles": [
     {
+      "id": "bridge-creek-wrestling-dual-2026",
+      "sport": "wrestling",
+      "tag": "Wrestling • Dual Recap",
+      "title": "Tonkawa Falls To Bridge Creek In Home Wrestling Dual",
+      "deck": "The Buccaneers led 14–12 at 138 pounds before Bridge Creek pulled away for a 57–14 win.",
+      "body": "Bridge Creek defeated the Tonkawa boys 57–14 in a wrestling dual Thursday, Dec. 10, at Tonkawa High School.\n\nThe Buccaneers led 14–12 during the 138-pound bout, but the Bobcats regained the lead and pulled away through the heavier weights.\n\n## Up Next\nTonkawa is scheduled to host Morrison at 1:00 p.m. Tuesday, Dec. 15.\n\n## Watch The Replay\n[Watch Bridge Creek At Tonkawa](https://tonkawabuccaneers.tv/watch/33303/bridge-creek-at-tonkawa-wrestling-dec-10-2026)",
+      "link": "#sport/wrestling/schedule",
+      "action": "View The Wrestling Schedule",
+      "date": "2026-12-10",
+      "tags": [
+        "wrestling",
+        "boys-wrestling",
+        "results",
+        "dual"
+      ]
+    },
+    {
       "id": "garber-opening-round-2026",
       "sport": "basketball",
       "tag": "Basketball • Tournament Recap",
@@ -1522,7 +1539,7 @@
     [
       "2026-12-10",
       "Bridge Creek",
-      "7:00 p.m. CT",
+      "Final · L 14–57",
       "Home"
     ],
     [
@@ -1597,6 +1614,11 @@
   "scores": [
     [
       "Dec. 10, 2026",
+      "Boys Wrestling · Home Dual",
+      "Bridge Creek 57, Tonkawa 14"
+    ],
+    [
+      "Dec. 10, 2026",
       "Boys Basketball · Garber Invitational",
       "Tonkawa 60, Hooker 52"
     ],
@@ -1626,9 +1648,9 @@
     {
       "id": "garber",
       "title": "Garber Tournament Bracket",
-      "intro": "All eight opening-round finals and Friday matchups are filled in. All times are Central.",
+      "intro": "All eight opening-round finals and Friday matchups are filled in.",
       "category": "Girls & Boys Basketball",
-      "alt": "Garber tournament bracket. Girls finals: Garber 62, Perry 16; Ripley 51, Tonkawa 39; Hooker 37, Chisholm 31; Cashion 70, Hominy 37. Boys finals: Chisholm 79, Hominy 33; Tonkawa 60, Hooker 52; Cashion 56, Garber 35; Ripley 53, Perry 45. Friday: Tonkawa girls vs. Perry at 12:40 p.m.; Tonkawa boys vs. Chisholm at 4:40 p.m. Central.",
+      "alt": "Garber tournament bracket. Girls finals: Garber 62, Perry 16; Ripley 51, Tonkawa 39; Hooker 37, Chisholm 31; Cashion 70, Hominy 37. Boys finals: Chisholm 79, Hominy 33; Tonkawa 60, Hooker 52; Cashion 56, Garber 35; Ripley 53, Perry 45. Friday: Tonkawa girls vs. Perry at 12:40 p.m.; Tonkawa boys vs. Chisholm at 4:40 p.m.",
       "image": "/media/brackets/garber-2026-tonkawa-highlight.webp",
       "host": ""
     }
