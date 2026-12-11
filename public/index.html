@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="bucsweb-release" content="2026-12-11-wrestling-recap">
+<meta name="bucsweb-release" content="2026-12-11-hooker-replay">
 <meta name="theme-color" content="#121110">
 <title>Tonkawa BucsWeb</title>
 <meta name="description" content="Independent Tonkawa sports and school coverage: scores, schedules, brackets, news, and stories from Buc Country.">
@@ -76,6 +76,8 @@ const cms=(()=>{const raw=globalThis.BUCS_DATA;if(!raw)return raw;const data={..
  if(Array.isArray(data.boysWrestling))data.boysWrestling=data.boysWrestling.map(r=>["2026-12-10","Bridge Creek","7:00 p.m. CT","Home"].every((v,i)=>r[i]===v)?[r[0],r[1],"Final · L 14–57",r[3]]:r);
  if(Array.isArray(data.brackets))data.brackets=data.brackets.map(b=>b.id==="garber"&&b.image==="/media/brackets/garber-2026-tonkawa-highlight.webp"?{...b,intro:b.intro?.replace(/ All times are Central\.$/,""),alt:localBracketTime(b.alt)}:b);
  function localBracketTime(value){return value?.replace(/4:40 p\.m\. Central\.$/,"4:40 p.m.");}
+ const hookerReplay={"id":"tonkawa-hooker-garber-replay-2026","sport":"boys-basketball","title":"Tonkawa Vs. Hooker Replay","caption":"Dec. 10, 2026 · Garber Invitational boys basketball. Tonkawa won 60–52.","image":"","link":"https://skordle.tv/watch/33288/tonkawa-at-hooker","alt":""};
+ if(Array.isArray(data.media)&&!data.media.some(item=>item.id===hookerReplay.id||item.link===hookerReplay.link))data.media=[...data.media,hookerReplay];
  if(Array.isArray(data.navigation))data.navigation=data.navigation.filter(item=>item.link!=="#notes");return data;})();
 const localTime=s=>String(s??'').replace(/(a\.m\.|p\.m\.)\s+(?:CST|CDT|CT|Central(?: Time)?)\b/gi,'$1');
 const textSafe=(s='')=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -295,7 +297,7 @@ function filter(){
  document.getElementById('event-results').innerHTML=(s==='baseball'?baseballHeader()+baseballNote():'')+(list.length?('<p class="result">'+list.length+' '+(list.length===1?'Game':'Games')+'</p><div class="schedule-list">'+list.map(event).join('')+'</div>'):blank('No Games In This Preview Match','Try clearing the filters or check the official school calendar.'));
 }
 
-const defaultMedia=[{"id":"season-poster-2026","sport":"football","title":"2026 Football Season Poster","caption":"11–2 and back in the state semifinals.","image":"/media/2026-football-season.png","link":"#story/season","alt":"Tonkawa BucsWeb 2026 football season poster."},{"id":"garber-bracket-2026","sport":"basketball","title":"Garber Basketball Tournament Bracket","caption":"BucsWeb’s boys’ and girls’ tournament graphic.","image":"","link":"#brackets","alt":""}];
+const defaultMedia=[{"id":"tonkawa-hooker-garber-replay-2026","sport":"boys-basketball","title":"Tonkawa Vs. Hooker Replay","caption":"Dec. 10, 2026 · Garber Invitational boys basketball. Tonkawa won 60–52.","image":"","link":"https://skordle.tv/watch/33288/tonkawa-at-hooker","alt":""},{"id":"season-poster-2026","sport":"football","title":"2026 Football Season Poster","caption":"11–2 and back in the state semifinals.","image":"/media/2026-football-season.png","link":"#story/season","alt":"Tonkawa BucsWeb 2026 football season poster."},{"id":"garber-bracket-2026","sport":"basketball","title":"Garber Basketball Tournament Bracket","caption":"BucsWeb’s boys’ and girls’ tournament graphic.","image":"","link":"#brackets","alt":""}];
 function approvedImage(value){
  if(typeof value!=='string'||/[\s"'<>]/.test(value))return '';
  if(/^\/media\/[a-zA-Z0-9/_.-]+$/.test(value)&&!value.includes('..'))return value;
