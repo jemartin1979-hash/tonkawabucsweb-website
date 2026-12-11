@@ -5,8 +5,8 @@
       "sport": "basketball",
       "tag": "Basketball • Tournament Recap",
       "title": "Bucs Beat Hooker In Garber Opener; Lady Bucs Fall To Ripley",
-      "deck": "Tonkawa’s boys won 60–52 and will play Chisholm Friday. The Lady Bucs fell 51–39 and return to the court at 12:40 p.m.",
-      "body": "The Tonkawa boys opened the NextEra Energy Resources Invitational with a 60–52 win over Hooker on Thursday at Garber High School. The Bucs led 12–6 after the first quarter, went into halftime tied at 31 and took a 48–42 lead into the fourth. They outscored Hooker 12–10 in the final period.\n\nThe Lady Bucs fell 51–39 to Ripley in their opening-round game.\n\n## Friday At Garber\nThe Lady Bucs play at 12:40 p.m. Central against the loser of Garber–Perry. The Bucs face Chisholm at 4:40 p.m. Central after Chisholm beat Hominy 79–33.\n\n## Watch The Replay\n[Watch Tonkawa Vs. Hooker On Skordle.TV](https://skordle.tv/watch/33288/tonkawa-at-hooker)",
+      "deck": "Tonkawa’s boys won 60–52 and will play Chisholm Friday. The Lady Bucs fell 51–39 and will face Perry.",
+      "body": "The Tonkawa boys opened the NextEra Energy Resources Invitational with a 60–52 win over Hooker on Thursday at Garber High School. The Bucs led 12–6 after the first quarter, went into halftime tied at 31 and took a 48–42 lead into the fourth. They outscored Hooker 12–10 in the final period.\n\nThe Lady Bucs fell 51–39 to Ripley in their opening-round game.\n\n## Friday At Garber\nThe Lady Bucs face Perry at 12:40 p.m. Central in the consolation bracket after Garber beat Perry 62–16. The Bucs face Chisholm in a 4:40 p.m. Central semifinal after Chisholm beat Hominy 79–33. Both games are at Garber High School.\n\nCashion also beat Garber 56–35 in the boys’ opening round, completing all eight first-round results.\n\n## Watch The Replay\n[Watch Tonkawa Vs. Hooker On Skordle.TV](https://skordle.tv/watch/33288/tonkawa-at-hooker)",
       "link": "#brackets",
       "action": "View The BucsWeb Bracket",
       "date": "2026-12-10",
@@ -57,7 +57,7 @@
       "tag": "Basketball",
       "title": "Gameday In Garber",
       "deck": "Both Tonkawa teams open the NextEra Energy Resources Invitational at Garber High School.",
-      "body": "The Bucs open against Hooker at 2:00 p.m. Central. The Lady Bucs follow against Ripley at 3:20 p.m. Central. Friday opponents depend on Thursday’s results.",
+      "body": "The Bucs open against Hooker at 2:00 p.m. Central. The Lady Bucs follow against Ripley at 3:20 p.m. Central. \n\n## Friday Matchups Confirmed\nThe Lady Bucs play Perry at 12:40 p.m. Central, and the Bucs play Chisholm at 4:40 p.m. Central. Both games are at Garber High School.\n\n[Read The Opening-Round Recap](#story/garber-opening-round-2026)",
       "link": "#brackets",
       "action": "View The Bracket",
       "date": "2026-12-10",
@@ -340,7 +340,7 @@
       "label": "Fri, Dec. 11",
       "time": "12:40 p.m. CT",
       "ts": "2026-12-11T12:40:00-06:00",
-      "title": "Tonkawa Vs. Garber–Perry Loser",
+      "title": "Tonkawa Vs. Perry",
       "place": "Garber High School · Consolation",
       "url": "https://files.smartsites.parentsquare.com/6315/2026_nextera_energy_resources_invitational_at_garber_______________-_sheet1_1.pdf",
       "sourceLabel": "Host Bracket",
@@ -997,11 +997,6 @@
       "label": "About",
       "link": "#about",
       "group": "Main"
-    },
-    {
-      "label": "Preview Notes",
-      "link": "#notes",
-      "group": "Main"
     }
   ],
   "teams": [
@@ -1631,9 +1626,9 @@
     {
       "id": "garber",
       "title": "Garber Tournament Bracket",
-      "intro": "Six opening-round finals and confirmed Friday matchups are filled in. All times are Central.",
+      "intro": "All eight opening-round finals and Friday matchups are filled in. All times are Central.",
       "category": "Girls & Boys Basketball",
-      "alt": "Garber tournament bracket. Girls finals: Cashion 70, Hominy 37; Hooker 37, Chisholm 31; Ripley 51, Tonkawa 39. Boys finals: Chisholm 79, Hominy 33; Tonkawa 60, Hooker 52; Ripley 53, Perry 45. Friday: Tonkawa girls at 12:40 p.m. against the Garber–Perry loser; Tonkawa boys at 4:40 p.m. against Chisholm.",
+      "alt": "Garber tournament bracket. Girls finals: Garber 62, Perry 16; Ripley 51, Tonkawa 39; Hooker 37, Chisholm 31; Cashion 70, Hominy 37. Boys finals: Chisholm 79, Hominy 33; Tonkawa 60, Hooker 52; Cashion 56, Garber 35; Ripley 53, Perry 45. Friday: Tonkawa girls vs. Perry at 12:40 p.m.; Tonkawa boys vs. Chisholm at 4:40 p.m. Central.",
       "image": "/media/brackets/garber-2026-tonkawa-highlight.webp",
       "host": ""
     }
