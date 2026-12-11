@@ -1,6 +1,23 @@
 {
   "articles": [
     {
+      "id": "lady-bucs-perry-garber-2026",
+      "sport": "girls-basketball",
+      "tag": "Girls Basketball • Garber Invitational",
+      "title": "Lady Bucs Face Perry At The Garber Invitational",
+      "deck": "Watch the Tonkawa–Perry girls basketball broadcast from Garber High School.",
+      "body": "The Tonkawa Lady Bucs met Perry on Friday, Dec. 11, in the consolation round of the NextEra Energy Resources Invitational at Garber High School. Tonkawa dropped its opener to Ripley, 51–39, on Thursday, while Perry fell to host Garber, 62–16.\n\n## Watch The Broadcast\nGarberWolverines.TV has the game broadcast. [Watch Lady Bucs Vs. Perry](https://garberwolverines.tv/watch/33352/tonkawa-at-perry-girls-basketball-dec-11-2026).\n\n[View The BucsWeb Tournament Bracket](#brackets)",
+      "link": "#brackets",
+      "action": "View The BucsWeb Bracket",
+      "date": "2026-12-11",
+      "tags": [
+        "basketball",
+        "girls-basketball",
+        "tournament",
+        "broadcast"
+      ]
+    },
+    {
       "id": "bridge-creek-wrestling-dual-2026",
       "sport": "wrestling",
       "tag": "Wrestling • Dual Recap",
@@ -1656,6 +1673,15 @@
     }
   ],
   "media": [
+    {
+      "id": "lady-bucs-perry-garber-broadcast-2026",
+      "sport": "girls-basketball",
+      "title": "Lady Bucs Vs. Perry Broadcast",
+      "caption": "Dec. 11, 2026 · Garber Invitational girls basketball.",
+      "image": "",
+      "link": "https://garberwolverines.tv/watch/33352/tonkawa-at-perry-girls-basketball-dec-11-2026",
+      "alt": ""
+    },
     {
       "id": "season-poster-2026",
       "sport": "football",
