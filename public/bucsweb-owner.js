@@ -14,8 +14,10 @@ function field(node,key,label,value='',kind='text',opts=[],wide=false){
 }
 const localDate=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const slug=()=>crypto.randomUUID().slice(0,12);
-let doc=null,owner=null,section='articles',sel=-1,dirty=false;
-const cleanToken=location.hash.slice(1);if(cleanToken)history.replaceState(null,'',location.pathname);
+let doc=null,owner=null,section='articles',sel=-1,dirty=false,liveIds=new Set();
+const initialRoute=new URLSearchParams(location.search);
+const updateLiveIds=()=>{liveIds=new Set(doc.data.articles.map(a=>a.id));};
+const cleanToken=location.hash.slice(1);if(cleanToken)history.replaceState(null,'',location.pathname+location.search);
 const tabs={
  articles:['Articles',[['title','Headline'],['date','Article Date','date'],['publishedTime','Publication Time (Central, Optional)','time'],['sport','Sport Or Category','category'],['tag','Display Category'],['tags','Tags (Comma-Separated)'],['deck','Short Summary','textarea'],['headline','Optional Inside Headline'],['body','Article Body','textarea'],['link','Optional Button Link'],['action','Button Label'],['id','Article Link ID']]],
  games:['Game Schedules',[['title','Matchup Or Event'],['date','Date','date'],['sport','Sport','sport'],['time','Time, Status, Or Final Score'],['place','Venue Or Home / Away'],['label','Optional Display Date'],['url','Optional Event Link'],['sourceLabel','Event Link Label'],['id','Event ID']]],
@@ -44,7 +46,15 @@ function makeForm(title,fields,valid,submit,caption,desc=''){
  const b=add(f,'button',caption);b.type='submit';
  f.onsubmit=async e=>{e.preventDefault();status('');b.disabled=true;try{const values=Object.fromEntries(new FormData(f));valid?.(values);await submit(values)}catch(err){status(err.message,true)}finally{b.disabled=false}};
 }
-async function enter(result){owner=result;doc=await api('site');render();}
+async function enter(result){
+ owner=result;doc=await api('site');updateLiveIds();
+ const selected=initialRoute.get('article'),incoming=initialRoute.get('section');
+ if(selected){section='articles';sel=doc.data.articles.findIndex(a=>a.id===selected);}
+ else if(incoming==='trash'||Object.hasOwn(tabs,incoming)){section=incoming;sel=-1;}
+ const found=!selected||sel>=0;render();
+ if(selected&&found)app.querySelector('[name="title"]')?.focus();
+ else if(!found)status('That article is not published. Check Recently Deleted if you removed it.',true);
+}
 function showAuth(session){
  if(session.setup){
   if(!cleanToken){app.replaceChildren();const p=div(app,'panel');add(p,'h2','Account Not Activated');add(p,'p','Use your private first sign-in link to activate the BucsWeb owner account.');return}
@@ -87,7 +97,7 @@ function backup(){
 async function publish(){
  const article=section==='articles'?doc.data.articles[sel]:null;
  let disabled=[];
- try{const b=document.getElementById('publish');disabled=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);for(const el of disabled)el.disabled=true;b.disabled=true;const next=await api('save',doc);doc=next;dirty=false;render();status('Published to the live website.');if(article){msg.append(nl());const a=add(msg,'a','View Published Article');a.href='/#story/'+encodeURIComponent(article.id);a.target='_blank';a.rel='noopener';}}catch(e){status(e.message,true);for(const el of disabled)el.disabled=false;const b=document.getElementById('publish');if(b)b.disabled=!dirty}
+ try{const b=document.getElementById('publish');disabled=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);for(const el of disabled)el.disabled=true;b.disabled=true;const next=await api('save',doc);doc=next;updateLiveIds();dirty=false;render();status('Published to the live website.');if(article){msg.append(nl());const a=add(msg,'a','View Published Article');a.href='/#story/'+encodeURIComponent(article.id);a.target='_blank';a.rel='noopener';}}catch(e){status(e.message,true);for(const el of disabled)el.disabled=false;const b=document.getElementById('publish');if(b)b.disabled=!dirty}
 }
 
 function markDirty(){dirty=true;document.getElementById('publish').disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Publish Changes makes them live.';}
@@ -111,18 +121,130 @@ async function makeJPEG(file){
  }finally{URL.revokeObjectURL(url)}
 }
 const htmlText=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const htmlArticleTags=new Set(['P','BR','H1','H2','H3','H4','STRONG','B','EM','I','U','S','BLOCKQUOTE','UL','OL','LI','A','IMG','FIGURE','FIGCAPTION','TABLE','CAPTION','THEAD','TBODY','TFOOT','TR','TH','TD','HR','PRE','CODE','SPAN','DIV','DETAILS','SUMMARY','SUP','SUB','DL','DT','DD']);
+const htmlDropTags=new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','SVG','MATH','FORM','INPUT','BUTTON','TEXTAREA','SELECT','OPTION','BASE','META','LINK','TEMPLATE','NOSCRIPT','VIDEO','AUDIO','SOURCE']);
+function articleHtmlUrl(raw,isImage=false){
+ const value=String(raw||'').trim();
+ if(!value||value.length>1500||/[\x00-\x20<>"']/u.test(value)||value.startsWith('//'))return '';
+ let url;try{url=new URL(value,location.origin);}catch{return '';}
+ if(!isImage){
+  if(url.protocol==='mailto:')return /^mailto:[\w.+-]+@[\w.-]+$/i.test(value)?value:'';
+  if(url.protocol!=='https:'||url.username||url.password)return '';
+  if(value.startsWith('#'))return /^#[a-z0-9/-]+$/i.test(value)?value:'';
+  if(!value.startsWith('/')&&!/^https:\/\//i.test(value))return '';
+  return url.href;
+ }
+ if(url.protocol!=='https:'||url.username||url.password||!(/^https:\/\//i.test(value)||value.startsWith('/')))return '';
+ if(url.origin===location.origin&&!/^\/(?:media\/[a-z0-9/_.-]+|api\/bucsweb\/photo\/[a-f0-9]{32})$/i.test(url.pathname))return '';
+ return url.href;
+}
+function sanitizeArticleHtml(input){
+ const inputNode=document.createElement('template');inputNode.innerHTML=input||'';
+ const output=document.createElement('div');
+ const walk=(node,to,depth=0)=>{
+  if(depth>40)return;
+  if(node.nodeType===3){to.append(document.createTextNode(node.textContent));return}
+  if(node.nodeType!==1||node.namespaceURI!=='http://www.w3.org/1999/xhtml'||htmlDropTags.has(node.tagName))return;
+  if(!htmlArticleTags.has(node.tagName)){for(const child of node.childNodes)walk(child,to,depth+1);return}
+  const tag=node.tagName==='H1'?'h2':node.tagName.toLowerCase();
+  const el=document.createElement(tag);
+  if(tag==='a'){
+   const safe=articleHtmlUrl(node.getAttribute('href'));if(safe)el.setAttribute('href',safe);
+  }
+  if(tag==='img'){
+   const safe=articleHtmlUrl(node.getAttribute('src'),true);if(!safe)return;
+   el.setAttribute('src',safe);el.setAttribute('alt',(node.getAttribute('alt')||'').slice(0,180));el.setAttribute('loading','lazy');
+   if(/\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(safe))el.className='html-uploaded-img';
+  }
+  if(tag==='figure')el.className='article-photo';
+  if(tag==='table')el.className='season-table';
+  if(tag==='th'||tag==='td'){
+   for(const attr of ['colspan','rowspan']){const n=Number(node.getAttribute(attr));if(Number.isInteger(n)&&n>0&&n<=30)el.setAttribute(attr,String(n));}
+   const scope=node.getAttribute('scope');if(tag==='th'&&['row','col','rowgroup','colgroup'].includes(scope))el.setAttribute('scope',scope);
+  }
+  for(const child of node.childNodes)walk(child,el,depth+1);
+  if(tag==='table'){const sc=document.createElement('div');sc.className='result-wrap';sc.tabIndex=0;sc.setAttribute('aria-label','Scrollable article table');sc.append(el);to.append(sc);}
+  else to.append(el);
+ };
+ for(const node of inputNode.content.childNodes)walk(node,output);
+ return output.innerHTML;
+}
+
+
+function textToEditorHtml(input){
+ const inline=text=>text.split(/(\[[^\]\n]+\]\([^\s<>()]+\))/g).map(part=>{
+  const link=part.match(/^\[([^\]\n]+)\]\(([^\s<>()]+)\)$/);
+  const url=link?articleHtmlUrl(link[2]):'';
+  return url?'<a href="'+htmlText(url)+'">'+htmlText(link[1])+'</a>':htmlText(part);
+ }).join('');
+ return input.split(/\n\s*\n|\n(?=## )/).map(chunk=>{
+  const lines=chunk.split('\n').filter(Boolean);
+  if(lines.length>=3&&lines.every(l=>/^\|.+\|$/.test(l))&&/^\|\s*:?-+/.test(lines[1])){
+   const row=(line,cell)=>'<tr>'+line.slice(1,-1).split('|').map(val=>'<'+cell+'>'+inline(val.trim())+'</'+cell+'>').join('')+'</tr>';
+   return '<table><thead>'+row(lines[0],'th')+'</thead><tbody>'+lines.slice(2).map(line=>row(line,'td')).join('')+'</tbody></table>';
+  }
+  return lines.map(line=>{
+   if(line.startsWith('## '))return '<h2>'+inline(line.slice(3))+'</h2>';
+   const img=line.match(/^!\[([^\]\n]*)\]\(([^\s<>()]+)\)(?:[ \t]+(.+))?$/), url=img?articleHtmlUrl(img[2],true):'';
+   if(url)return '<figure><img src="'+htmlText(url)+'" alt="'+htmlText(img[1])+'">'+(img[3]?'<figcaption>'+inline(img[3])+'</figcaption>':'')+'</figure>';
+   return '<p>'+inline(line)+'</p>';
+  }).join('\n');
+ }).join('\n\n');
+}
 function htmlControls(node,row,body){
- const opts=[['text','Article Text'],['html','HTML Source']];
+ const bodyLabel=body.closest('label'), opts=[['text','Article Text'],['html','HTML']];
  const switcher=field(node,'bodyFormat','Article Body Format',row.bodyFormat||'text','select',opts,true);
- const helpers=div(node,'toolbar wide');
- const insert=snippet=>{if(!body)return;body.setRangeText(snippet,body.selectionStart,body.selectionEnd,'end');body.dispatchEvent(new Event('input'));body.focus();};
- button(helpers,'Insert Link',()=>insert('<a href="https://example.com/">Link text</a>'));
- button(helpers,'Insert Image URL',()=>insert('<figure><img src="https://example.com/photo.jpg" alt="Describe the photo"><figcaption>Photo caption</figcaption></figure>'));
- button(helpers,'Insert Heading',()=>insert('<h2>Section Heading</h2>'));
- button(helpers,'Insert Paragraph',()=>insert('<p>Paragraph text</p>'));
- const explain=add(node,'p','Use headings, paragraphs, lists, tables, links and images. Scripts, embeds, styles and unsafe URLs aren’t published.');explain.className='muted wide';
- const refresh=()=>{const active=switcher.value==='html';helpers.hidden=explain.hidden=!active;body.classList.toggle('html-source',active);body.spellcheck=!active;};
- switcher.onchange=()=>{row.bodyFormat=switcher.value;markDirty();refresh();};refresh();
+ bodyLabel.before(switcher.closest('label'));
+ const shell=div(node,'wide visual-shell');bodyLabel.after(shell);
+ const bar=div(shell,'toolbar rich-toolbar');bar.setAttribute('role','group');bar.setAttribute('aria-label','Article formatting');
+ const visual=div(shell,'visual-editor');visual.contentEditable='true';visual.setAttribute('role','textbox');visual.setAttribute('aria-label','Visual Article Body');visual.setAttribute('aria-multiline','true');
+ const sourceBar=div(shell,'toolbar');const help=add(shell,'p','Use the visual toolbar or switch to source code to write HTML directly.');help.className='muted';
+ let source=false,savedRange=null,internal=false;
+ function remember(){const selection=window.getSelection();if(selection?.rangeCount&&visual.contains(selection.anchorNode)&&visual.contains(selection.focusNode))savedRange=selection.getRangeAt(0).cloneRange();}
+ function value(value){internal=true;body.value=value;body.dispatchEvent(new Event('input'));internal=false;}
+ function sync(){value(sanitizeArticleHtml(visual.innerHTML));}
+ function restoreCaret(){
+  visual.focus();const s=window.getSelection();
+  if(savedRange&&visual.contains(savedRange.commonAncestorContainer)){s.removeAllRanges();s.addRange(savedRange);}
+  else{s.selectAllChildren(visual);s.collapseToEnd();}
+ }
+ function visualInsert(html){
+  restoreCaret();
+  document.execCommand('insertHTML',false,sanitizeArticleHtml(html));remember();sync();
+ }
+ function toggleToolbar(label,operation){const b=button(bar,label,operation);b.addEventListener('mousedown',e=>e.preventDefault());return b;}
+ function command(name,arg){restoreCaret();document.execCommand(name,false,arg);remember();sync();}
+ toggleToolbar('Bold',()=>command('bold'));toggleToolbar('Italic',()=>command('italic'));toggleToolbar('Heading',()=>command('formatBlock','h2'));
+ toggleToolbar('Paragraph',()=>command('formatBlock','p'));toggleToolbar('Bullets',()=>command('insertUnorderedList'));toggleToolbar('Numbered List',()=>command('insertOrderedList'));
+ toggleToolbar('Link',()=>{remember();const raw=window.prompt('Link address (HTTPS or site link)');if(raw===null)return;const safe=articleHtmlUrl(raw);if(!safe){status('Enter a valid HTTPS link or site anchor.',true);return;}if(savedRange&&!savedRange.collapsed)command('createLink',safe);else visualInsert('<a href="'+htmlText(safe)+'">'+htmlText(window.prompt('Link text',safe)||safe)+'</a>');});
+ toggleToolbar('Image URL',()=>{remember();const raw=window.prompt('Image address (HTTPS)');if(raw===null)return;const safe=articleHtmlUrl(raw,true);if(!safe){status('Enter a valid HTTPS image address, or use Attach Photo below.',true);return;}const alt=window.prompt('Describe the image');if(alt===null)return;visualInsert('<figure><img src="'+htmlText(safe)+'" alt="'+htmlText(alt)+'"></figure>');});
+ for(const ev of ['keyup','mouseup','input','focusout'])visual.addEventListener(ev,remember);
+ visual.addEventListener('input',sync);
+ visual.addEventListener('paste',e=>{e.preventDefault();remember();const clip=e.clipboardData;if(!clip)return;const raw=clip.getData('text/html');if(raw)visualInsert(raw);else {restoreCaret();document.execCommand('insertText',false,clip.getData('text/plain'));remember();sync();}});
+ visual.addEventListener('drop',e=>e.preventDefault());
+ body.addEventListener('input',()=>{if(!internal&&switcher.value==='html'&&!source){visual.innerHTML=sanitizeArticleHtml(body.value);savedRange=null;}});
+ const chooser=button(sourceBar,'Edit HTML Source',()=>{
+  if(source){visual.innerHTML=sanitizeArticleHtml(body.value);savedRange=null;}
+  else sync();
+  source=!source;refresh();(source?body:visual).focus();
+ });
+ function refresh(){
+  const html=switcher.value==='html';
+  shell.hidden=!html;bar.hidden=visual.hidden=!html||source;
+  bodyLabel.hidden=html&&!source;body.classList.toggle('html-source',html);
+  body.spellcheck=!html;chooser.textContent=source?'Back To Visual Editor':'Edit HTML Source';
+ }
+ switcher.onchange=()=>{
+  const html=switcher.value==='html', current=row.bodyFormat||'text';
+  if(!html&&current==='html'&&!window.confirm('Switch back to Article Text? The current HTML will remain as source in the text box.')){switcher.value='html';return;}
+  if(html&&current!=='html'&&/\[season-(?:poster|chart|results)\]/.test(body.value)){switcher.value='text';status('Keep this article in Article Text to preserve its live season chart and results.',true);return;}
+  row.bodyFormat=switcher.value;source=false;
+  if(html){if(current!=='html')value(textToEditorHtml(body.value));visual.innerHTML=sanitizeArticleHtml(body.value);savedRange=null;}
+  markDirty();refresh();
+ };
+ if(switcher.value==='html')visual.innerHTML=sanitizeArticleHtml(body.value);
+ body.insertRichPhoto=html=>{if(switcher.value!=='html'||source)return false;visualInsert(html);return true;};
+ refresh();
 }
 function coverTools(shell,row){
  const area=div(shell,'article-tools');
@@ -171,11 +293,13 @@ function articleTools(shell,row,body){
    const cursor=body.selectionStart??body.value.length;
    const end=body.value.indexOf('\n',cursor), index=end<0?body.value.length:end;
    const insert=row.bodyFormat==='html'?'<figure><img src="'+result.url+'" alt="'+htmlText(a)+'">'+(caption?'<figcaption>'+htmlText(caption)+'</figcaption>':'')+'</figure>':'!['+a+']('+result.url+')'+(caption?' '+caption:'');
-   const before=body.value.slice(0,index).trimEnd(),after=body.value.slice(index).trimStart();
-   body.value=[before,insert,after].filter(Boolean).join('\n\n');
-   body.dispatchEvent(new Event('input'));upload.value='';alt.value='';cap.value='';
+   if(!body.insertRichPhoto?.(insert)){
+    const before=body.value.slice(0,index).trimEnd(),after=body.value.slice(index).trimStart();
+    body.value=[before,insert,after].filter(Boolean).join('\n\n');body.dispatchEvent(new Event('input'));
+   }
+   upload.value='';alt.value='';cap.value='';
    closePreview();status('Photo attached. Preview it, then publish when ready.');
-   body.focus();
+   if(!body.closest('label').hidden)body.focus();
   }catch(err){status(err.message,true)}finally{for(const el of fields)el.disabled=false;document.getElementById('publish').disabled=!dirty;}
  });
  let frame=null;
@@ -188,42 +312,120 @@ function articleTools(shell,row,body){
  button(controls,'Close Preview',closePreview);
 }
 
+
+const tagChoices=["athlete-spotlight","basketball","boys-basketball","boys-wrestling","broadcast","college-commitments","college-signing","college-signings","community","dual","football","game-preview","game-recap","gameday","girls-basketball","girls-wrestling","highlight","lineman-of-the-week","player-of-the-week","quick-6","results","school-activities","spotlight","state-championships","team-spotlight","tournament","volunteers","wrestling","year-in-review"];
+const tagLabels={'quick-6':'Quick 6','college-signing':'College Signings','athlete-spotlight':'Athlete Spotlight','player-of-the-week':'Player Of The Week','lineman-of-the-week':'Lineman Of The Week'};
+function tagPicker(node,row){
+ const box=add(node,'fieldset');box.className='tag-picker wide';add(box,'legend','Article Tags');
+ add(box,'p','Choose up to 12 sports and topics.').className='muted';
+ const teams=new Map(doc.data.teams.map(t=>[t.id,t.name])), sportsTags=new Set([...teams.keys(),'basketball','wrestling','girls-wrestling','boys-wrestling','girls-basketball','boys-basketball']);
+ const tags=[...new Set([...tagChoices,...teams.keys(),...doc.data.articles.flatMap(a=>a.tags||[])])];
+ const label=t=>tagLabels[t]||teams.get(t)||t.split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
+ for(const [title,items] of [['Sports',tags.filter(t=>sportsTags.has(t))],['Topics',tags.filter(t=>!sportsTags.has(t))]]){
+  if(!items.length)continue;add(box,'h4',title);const list=div(box,'tag-list');
+  for(const t of items.sort((a,b)=>label(a).localeCompare(label(b)))){
+   const l=add(list,'label'),input=add(l,'input');input.type='checkbox';input.checked=Boolean(row.tags?.includes(t));add(l,'span',label(t));
+   input.onchange=()=>{const set=new Set(row.tags||[]);if(input.checked&&set.size>=12){input.checked=false;status('Choose up to 12 tags.',true);return;}if(input.checked)set.add(t);else set.delete(t);row.tags=[...set];markDirty();status();};
+  }
+ }
+}
+function articleButtons(node,row){
+ const area=div(node,'article-tools');add(area,'h3','Article Buttons');
+ add(area,'p','Give each button a label and a link.').className='muted';
+ const list=row.buttons||(row.buttons=[]),out=div(area,'article-button-list');
+ function show(){
+  out.replaceChildren();
+  if(row.link||row.action){
+   const g=div(out,'grid article-button-row'),l=field(g,'existing-button-label','Existing Button Label',row.action||'Learn More'),u=field(g,'existing-button-link','Existing Button Link',row.link||'');
+   l.oninput=()=>{row.action=l.value;markDirty();};u.oninput=()=>{row.link=u.value;markDirty();};
+   button(g,'Remove Existing Button',()=>{row.link='';row.action='';markDirty();show();});
+  }
+  list.forEach((a,i)=>{
+   const g=div(out,'grid article-button-row'),l=field(g,'button-label-'+i,'Button '+(i+1)+' Label',a.label),u=field(g,'button-link-'+i,'Button '+(i+1)+' Link',a.link);
+   l.maxLength=110;u.maxLength=1500;l.oninput=()=>{a.label=l.value;markDirty();};u.oninput=()=>{a.link=u.value;markDirty();};
+   button(g,'Remove Button '+(i+1),()=>{list.splice(i,1);markDirty();show();});
+  });
+  button(out,'Add Button',()=>{if(list.length>=8)return;list.push({label:'',link:''});markDirty();show();out.querySelector('[name="button-label-'+(list.length-1)+'"]')?.focus();}).disabled=list.length>=8;
+ }
+ show();
+}
+const sideGroups=[['Publishing',['articles','pages','media','trash']],['Scores & Schedules',['games','scores','brackets']],['Site Settings',['navigation','teams']],['Sport Archives',['football','softball','boysWrestling','girlsWrestling','boysCrossCountry','girlsCrossCountry']]];
+function routeEditor(){
+ const query=section==='articles'&&sel>=0&&doc.data.articles[sel]?'?article='+encodeURIComponent(doc.data.articles[sel].id):'?section='+encodeURIComponent(section);
+ history.replaceState(null,'','/admin'+query);
+}
+function goPanel(id){section=id;sel=-1;status();render();routeEditor();}
+async function moderateArticle(action,id,title){
+ if(dirty){status('Publish or discard your open edits before deleting or restoring an article.',true);return;}
+ const del=action==='delete-article';
+ if(!window.confirm(del?'Delete “'+title+'” from the live site? You can restore it under Recently Deleted.':'Restore “'+title+'” to the live site?'))return;
+ const controls=[...app.querySelectorAll('button')].filter(b=>!b.disabled);controls.forEach(b=>b.disabled=true);
+ try{doc=await api(action,{id,version:doc.version});updateLiveIds();sel=-1;render();routeEditor();status(del?'Article deleted. Restore it under Recently Deleted.':'Article restored to the live site.');}
+ catch(e){status(e.message,true);controls.forEach(b=>b.disabled=false);}
+}
+function editorSidebar(layout){
+ const details=add(layout,'details');details.className='editor-nav';details.open=window.matchMedia('(min-width:800px)').matches;
+ add(details,'summary','Editor Navigation');
+ const nav=add(details,'nav');nav.setAttribute('aria-label','Editor sections');
+ for(const [title,ids] of sideGroups){
+  add(nav,'h3',title);
+  for(const id of ids){
+   const label=id==='trash'?'Recently Deleted'+(doc.articleTrash?.length?' ('+doc.articleTrash.length+')':''):tabs[id][0];
+   const b=button(nav,label,()=>goPanel(id));if(id===section)b.setAttribute('aria-current','page');
+  }
+ }
+}
+function trashScreen(shell){
+ add(shell,'h2','Recently Deleted');
+ const list=Array.isArray(doc.articleTrash)?doc.articleTrash:[];
+ if(!list.length){add(shell,'p','No deleted articles.');return;}
+ for(const a of list){const item=div(shell,'trash-entry');add(item,'strong',a.title);button(item,'Restore',()=>moderateArticle('restore-article',a.id,a.title));}
+}
+
 function render(){
  app.replaceChildren();const top=div(app,'toolbar');button(top,'Publish Changes',publish,'').id='publish';document.getElementById('publish').disabled=!dirty;
  button(top,'Export Content Backup',backup);
  button(top,'Account Settings',account);
  button(top,'Sign Out',async()=>{if(dirty&&!confirm('Unsaved changes will be lost. Sign out?'))return;try{await api('logout',{});doc=null;owner=null;dirty=false;sel=-1;init();status('Signed out.')}catch(e){status(e.message,true)}});
  const tip=add(app,'p',dirty?'Unsaved changes. Publish Changes makes them live.':'Only published changes appear on the live website.');tip.className='muted';tip.id='editing-tip';
- const shell=div(app,'panel');const tabsList=div(shell,'compact');const chooser=field(tabsList,'section','What Do You Want To Edit?',section,'select',Object.entries(tabs).map(([k,v])=>[k,v[0]]));
- chooser.onchange=()=>{section=chooser.value;sel=-1;status();render()};
+ const layout=div(app,'editor-layout');editorSidebar(layout);
+ const shell=div(layout,'panel editor-main');if(section==='trash'){trashScreen(shell);return;}
+ add(shell,'h2',tabs[section][0]);
  const rows=doc.data[section],tools=div(shell,'toolbar');
- button(tools,section==='articles'?'Add Article':'Add New',()=>{rows.push(newRow());sel=rows.length-1;dirty=true;render();app.querySelector('[name="title"]')?.focus();});
+ button(tools,section==='articles'?'Add Article':'Add New',()=>{rows.push(newRow());sel=rows.length-1;dirty=true;render();routeEditor();app.querySelector('[name="title"]')?.focus();});
  if(rows.length){
   if(sel<0||sel>=rows.length)sel=0;
-  const rowSelect=field(shell,'row','Choose An Entry',String(sel),'select',rows.map((r,i)=>[String(i),display(r)]));rowSelect.onchange=()=>{sel=Number(rowSelect.value);render()};
+  const rowSelect=field(shell,'row','Choose An Entry',String(sel),'select',rows.map((r,i)=>[String(i),display(r)]));rowSelect.onchange=()=>{sel=Number(rowSelect.value);render();routeEditor();};
+  if(section==='articles'){
+   const search=field(shell,'article-search','Find An Article','','search');rowSelect.closest('label').before(search.closest('label'));
+   search.oninput=()=>{const q=search.value.trim().toLowerCase();for(const opt of rowSelect.options)opt.hidden=q&&!opt.textContent.toLowerCase().includes(q);};
+  }
   const row=rows[sel],g=div(shell,'grid');
   if(section==='games'||section==='boysWrestling'||section==='girlsWrestling')add(shell,'p','To count a final toward the team record, edit the schedule entry and enter a result such as Final · W 60–52 or Final · L 39–51, with Tonkawa’s score first. A Scoreboard entry by itself does not change the schedule record.').className='muted';
-  if(section==='articles')add(shell,'p','Tags control where articles appear. Examples: Football, Basketball, Highlight, Spotlight. Use commas between tags.').className='muted';
+  if(section==='articles')add(shell,'p','Choose an article to edit, or select Add Article.').className='muted';
   if(section==='articles'||section==='pages')add(shell,'p','Use a blank line between paragraphs and ## at the start of a section heading.').className='muted';
   if(section==='pages')add(shell,'p','To place this page in a menu, add a destination such as #page/'+row.id+' under Menus.').className='muted';
   if(section==='navigation')add(shell,'p','Use Main for the top bar, or enter a group name such as Features. Sports are managed under Sports & Coaches.').className='muted';
   for(const [key,label,kind='text'] of tabs[section][1]){
+   if(section==='articles'&&['tags','link','action'].includes(key))continue;
    const opts=kind==='category'||kind==='sport'?[
     ...(kind==='category'?[['community','Community'],['basketball','Basketball (Both Teams)']]:[]),
     ...doc.data.teams.map(t=>[t.id,t.name]),
    ]:[];
    if(opts.length&&row[key]&&!opts.some(([v])=>v===row[key]))opts.push([row[key],row[key]]);
    const element=field(g,key,label,key==='tags'?(row.tags??[]).map(t=>t.split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ')).join(', '):row[key],opts.length?'select':kind,opts,kind==='textarea');
+   if(section==='articles'&&key==='id')element.readOnly=true;
    if(kind==='number'){element.min='0';element.max='999';element.step='1';}
    element.oninput=()=>{row[key]=key==='tags'?[...new Set(element.value.split(',').map(v=>v.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')).filter(Boolean))]:kind==='number'?(element.value===''?null:Number(element.value)):element.value;
     if(section==='games'&&key==='date'){row.label='';row.ts=row.date;}
     dirty=true;document.getElementById('publish').disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Publish Changes makes them live.';rowSelect.options[sel].textContent=display(row);};
   }
-  if(section==='articles'){const body=g.querySelector('[name="body"]');htmlControls(g,row,body);coverTools(shell,row);articleTools(shell,row,body);}
+  if(section==='articles'){const body=g.querySelector('[name="body"]');htmlControls(g,row,body);tagPicker(g,row);coverTools(shell,row);articleTools(shell,row,body);articleButtons(shell,row);}
   const controls=div(shell,'toolbar');
   button(controls,'Move Up',()=>{if(sel>0){[rows[sel-1],rows[sel]]=[rows[sel],rows[sel-1]];sel--;dirty=true;render()}}).disabled=sel===0;
   button(controls,'Move Down',()=>{if(sel+1<rows.length){[rows[sel],rows[sel+1]]=[rows[sel+1],rows[sel]];sel++;dirty=true;render()}}).disabled=sel+1===rows.length;
-  button(controls,'Remove Entry',()=>{if(confirm('Remove “'+display(row)+'”? It will stay on the public site until you publish.')){rows.splice(sel,1);sel=Math.min(sel,rows.length-1);dirty=true;render();}},'danger');
+  if(section==='articles'&&liveIds.has(row.id))button(controls,'Delete Article',()=>moderateArticle('delete-article',row.id,row.title),'danger');
+  else button(controls,section==='articles'?'Discard New Article':'Remove Entry',()=>{if(confirm('Remove “'+display(row)+'”? It will stay on the public site until you publish.')){rows.splice(sel,1);sel=Math.min(sel,rows.length-1);dirty=true;render();}},'danger');
  }else add(shell,'p','No entries here yet. Choose Add New to start.').className='empty';
 }
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});

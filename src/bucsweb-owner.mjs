@@ -56,6 +56,13 @@ function withScheduleCorrections(data){
  }
  return out;
 }
+const articleTrash=doc=>Array.isArray(doc?.articleTrash)?doc.articleTrash:[];
+function editorView(doc){
+ const data=withScheduleCorrections({...fallback,...doc?.data});
+ const trash=articleTrash(doc), removed=new Set(trash.map(a=>a.id));
+ if(removed.size)data.articles=data.articles.filter(a=>!removed.has(a.id));
+ return {version:doc?.version??0,data,articleTrash:trash};
+}
 const contentJs=data=>new Response('globalThis.BUCS_DATA='+JSON.stringify(data).replaceAll('<','\\u003c').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029')+';',{headers:{...security,'Content-Type':'application/javascript; charset=utf-8','Cross-Origin-Resource-Policy':'same-origin'}});
 const slug=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9-]{0,79}$/.test(v)&&!['constructor','prototype','__proto__'].includes(v);
 function allowedLink(v){if(!v)return true;if(typeof v!=='string'||v.length>1500||/[\s"'<>\x00-\x1f]/.test(v))return false;
@@ -65,7 +72,7 @@ function allowedLink(v){if(!v)return true;if(typeof v!=='string'||v.length>1500|
 }
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 const sheetFields={
- articles:['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags','coverPhoto','coverAlt','bodyFormat'],
+ articles:['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags','coverPhoto','coverAlt','bodyFormat','buttons'],
  games:['id','sport','date','label','time','ts','title','place','url','sourceLabel'],
  navigation:['label','link','group'],
  teams:['id','name','group','coach'],
@@ -89,13 +96,14 @@ function validate(data){
   for(let i=0;i<rows.length;i++){
    const row=rows[i], prefix=sheet+' row '+(i+1)+': ';
    if(!row||Array.isArray(row)!==(fields[0]==='0')||typeof row!=='object'||Object.keys(row).some(k=>!fields.includes(k)))return prefix+'Unexpected field.';
-   for(const [k,v] of Object.entries(row))if(!(sheet==='articles'&&k==='tags')&&v!==null&&((typeof v==='string'&&v.length>(k==='body'?24000:1500))||!['string','number'].includes(typeof v)||(typeof v==='number'&&(!Number.isInteger(v)||v<0||v>999))))return prefix+'Invalid field.';
+   for(const [k,v] of Object.entries(row))if(!(sheet==='articles'&&['tags','buttons'].includes(k))&&v!==null&&((typeof v==='string'&&v.length>(k==='body'?24000:1500))||!['string','number'].includes(typeof v)||(typeof v==='number'&&(!Number.isInteger(v)||v<0||v>999))))return prefix+'Invalid field.';
    const req=sheet==='articles'?['id','title','body']:sheet==='games'?['id','sport','date','time','title']:sheet==='teams'?['id','name','group']:sheet==='navigation'?['label','link']:(sheet==='pages'||sheet==='brackets')?['id','title']:sheet==='media'?['id','sport','title']:sheet==='scores'?['0','1','2']:['0','2'];
    if(req.some(k=>typeof row[k]!=='string'||!row[k].trim()))return prefix+'Fill in '+req.join(', ')+'.';
    if(fields.includes('id')){if(!slug(row.id)||ids.has(row.id))return prefix+'IDs must be unique lowercase letters, numbers, or hyphens.';ids.add(row.id)}
    if(!allowedLink(row.link)||!allowedLink(row.url)||!allowedLink(row.host)||row.image&&!(/^\/media\/[a-z0-9/_.-]+$/i.test(row.image)&&!row.image.includes('..')||/^https:\/\//i.test(row.image)&&allowedLink(row.image)))return prefix+'Invalid link. Use an HTTPS URL or a site anchor.';
    if(sheet==='articles'&&row.tags!==undefined&&(!Array.isArray(row.tags)||row.tags.length>12||row.tags.some(t=>!slug(t))||new Set(row.tags).size!==row.tags.length))return prefix+'Use up to 12 unique tags.';
    if(sheet==='articles'&&row.publishedTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.publishedTime))return prefix+'Enter a valid publication time.';
+   if(sheet==='articles'&&row.buttons!==undefined&&(!Array.isArray(row.buttons)||row.buttons.length>8||row.buttons.some(a=>!a||Array.isArray(a)||typeof a!=='object'||Object.keys(a).some(k=>k!=='label'&&k!=='link')||typeof a.label!=='string'||!a.label.trim()||a.label.length>110||typeof a.link!=='string'||!a.link.trim()||!allowedLink(a.link))))return prefix+'Add a label and a valid HTTPS link or site anchor to each button (up to eight).';
    if(sheet==='articles'&&row.bodyFormat&&!['text','html'].includes(row.bodyFormat))return prefix+'Choose Text or HTML Source.';
    if(sheet==='articles'&&row.coverPhoto&&(!coverId(row.coverPhoto)||typeof row.coverAlt!=='string'||!row.coverAlt.trim()||row.coverAlt.length>180))return prefix+'Choose a cover photo and enter its image description.';
    if(sheet==='articles'&&!validDate(row.date))return prefix+'Enter the article date.';
@@ -126,7 +134,7 @@ export class BucsWebEditor {
  constructor(ctx){this.ctx=ctx;this.db=ctx.storage}
  async fetch(req){
   const now=Date.now(),url=new URL(req.url),action=url.pathname.slice(ROUTES.length);
-  if(req.method==='GET'&&action==='content.js')return contentJs(withScheduleCorrections({...fallback,...(await this.db.get('site'))?.data}));
+  if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,deletedArticleIds:site.articleTrash.map(a=>a.id)});}
   const account=await this.db.get('owner');
   const sessionId=(req.headers.get('Cookie')??'').match(/(?:^|;\s*)__Host-bucsweb=([a-f0-9]{64})(?:;|$)/)?.[1];
   const sessionKey=sessionId?'session:'+await digest(sessionId):'';
@@ -140,7 +148,7 @@ export class BucsWebEditor {
    return new Response(req.method==='HEAD'?null:photo,{headers:{...security,'Content-Type':'image/jpeg','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; sandbox"}});
   }
   if(req.method==='GET'&&action==='session')return json({signedIn:!!signed,setup:!account,...(signed?{username:OWNER,email:account.email}:{})});
-  if(req.method==='GET'&&action==='site'&&signed){const doc=await this.db.get('site');return json(doc?{...doc,data:withScheduleCorrections({...fallback,...doc.data})}:{version:0,data:fallback});}
+  if(req.method==='GET'&&action==='site'&&signed)return json(editorView(await this.db.get('site')));
   if(req.method!=='POST')return fail(signed?'Not found.':'Please sign in.',signed?404:401);
   if(action==='upload-photo'&&!signed)return fail('Please sign in.',401);
   const limit=action==='save'?maxSize+10000:action==='upload-photo'?Math.ceil(maxPhoto*4/3)+1000:8000;
@@ -196,6 +204,35 @@ export class BucsWebEditor {
     await this.db.put({[k]:bucket,['photo:'+id]:raw});return json({url:ROUTES+'photo/'+id},201);
    });
   }
+  if(action==='delete-article'||action==='restore-article'){
+   if(!slug(b.id)||!Number.isInteger(b.version))return fail('Choose a valid article.');
+   return this.ctx.blockConcurrencyWhile(async()=>{
+    if((await this.db.get('owner'))?.epoch!==account.epoch)return fail('Please sign in again.',401);
+    const prev=await this.db.get('site'),site=editorView(prev);
+    if(b.version!==site.version)return fail('The site changed in another tab. Reload before trying again.',409);
+    const key='article-trash:'+b.id;
+    const writes={};
+    if(action==='delete-article'){
+     const a=site.data.articles.find(row=>row.id===b.id);
+     if(!a)return fail('That article is no longer published.',404);
+     if(site.articleTrash.length>=1000)return fail('Recently Deleted is full.',409);
+     site.data.articles=site.data.articles.filter(row=>row.id!==b.id);
+     site.articleTrash=[{id:a.id,title:a.title,deletedAt:new Date().toISOString()},...site.articleTrash];
+     writes[key]=a;
+    }else{
+     const entry=site.articleTrash.find(row=>row.id===b.id),a=entry?await this.db.get(key):null;
+     if(!a)return fail('That article is not in Recently Deleted.',404);
+     if(site.data.articles.some(row=>row.id===a.id))return fail('An article already uses this address.',409);
+     site.data.articles=[a,...site.data.articles];site.articleTrash=site.articleTrash.filter(row=>row.id!==b.id);
+    }
+    const invalid=validate(site.data);if(invalid)return fail(invalid);
+    const doc={...site,version:site.version+1,savedAt:new Date().toISOString()};
+    if(prev)writes['revision:'+String(site.version%5)]=prev;
+    writes.site=doc;
+    await this.db.put(writes);
+    return json(editorView(doc));
+   });
+  }
   if(action==='save'){
    const invalid=validate(b.data);if(invalid)return fail(invalid);
    const pics=attachedPhotos(b.data);
@@ -207,9 +244,14 @@ export class BucsWebEditor {
    }
    return this.ctx.blockConcurrencyWhile(async()=>{const prev=await this.db.get('site'),version=prev?.version??0;
     if(b.version!==version)return fail('This content was edited in another tab. Export your work before reloading.',409);
-    const doc={version:version+1,data:b.data,savedAt:new Date().toISOString()};
+    const trash=articleTrash(prev);
+    const removed=new Set(trash.map(a=>a.id));
+    if(b.data.articles.some(a=>removed.has(a.id)))return fail('Restore that article from Recently Deleted instead of publishing it from an old tab.',409);
+    const existing=editorView(prev).data.articles;
+    if(existing.some(a=>!b.data.articles.some(n=>n.id===a.id)))return fail('Use Delete Article to remove an existing article.',409);
+    const doc={version:version+1,data:b.data,articleTrash:trash,savedAt:new Date().toISOString()};
     if(prev)await this.db.put('revision:'+String(version%5),prev);
-    await this.db.put('site',doc);return json(doc);
+    await this.db.put('site',doc);return json(editorView(doc));
    });
   }
   return fail('Not found.',404);
