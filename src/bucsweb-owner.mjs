@@ -85,7 +85,7 @@ const validCreditPhoto=v=>typeof v==='string'&&v.length<=1500&&(/^\/(?:media\/[a
 const validPhotoCredits=v=>Array.isArray(v)&&v.length<=100&&v.every(c=>c&&typeof c==='object'&&!Array.isArray(c)&&Object.keys(c).every(k=>['url','title','link'].includes(k))&&validCreditPhoto(c.url)&&validCreditTitle(c.title)&&validCreditLink(c.link))&&new Set(v.map(c=>c.url)).size===v.length;
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 const sheetFields={
- articles:['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags','coverPhoto','coverPortrait','portraitAlt','coverAlt','coverCreditTitle','coverCreditLink','photoCredits','bodyFormat','buttons'],
+ articles:['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags','coverPhoto','coverSource','coverFrames','coverPortrait','portraitAlt','coverAlt','coverCreditTitle','coverCreditLink','photoCredits','bodyFormat','buttons'],
  games:['id','sport','date','label','time','ts','title','place','url','sourceLabel'],
  navigation:['label','link','group'],
  teams:['id','name','group','coach'],
@@ -118,7 +118,8 @@ function validate(data){
    if(sheet==='articles'&&row.publishedTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.publishedTime))return prefix+'Enter a valid publication time.';
    if(sheet==='articles'&&row.buttons!==undefined&&(!Array.isArray(row.buttons)||row.buttons.length>8||row.buttons.some(a=>!a||Array.isArray(a)||typeof a!=='object'||Object.keys(a).some(k=>k!=='label'&&k!=='link')||typeof a.label!=='string'||!a.label.trim()||a.label.length>110||typeof a.link!=='string'||!a.link.trim()||!allowedLink(a.link))))return prefix+'Add a label and a valid HTTPS link or site anchor to each button (up to eight).';
    if(sheet==='articles'&&row.bodyFormat&&!['text','html'].includes(row.bodyFormat))return prefix+'Choose Text or HTML Source.';
-   if(sheet==='articles'&&row.coverPortrait&&(!coverId(row.coverPortrait)||!row.coverPhoto||row.coverPortrait===row.coverPhoto||(row.portraitAlt!=null&&(typeof row.portraitAlt!=='string'||row.portraitAlt.length>180))))return prefix+'Choose a separate portrait crop and landscape cover.';
+   if(sheet==='articles'&&row.coverSource&&(!coverId(row.coverSource)||!row.coverFrames||!row.coverPortrait))return prefix+'Apply both crops to your cover.';
+   if(sheet==='articles'&&row.coverPortrait&&(!coverId(row.coverPortrait)||!row.coverPhoto||row.coverPortrait===row.coverPhoto||(row.portraitAlt!=null&&(typeof row.portraitAlt!=='string'||row.portraitAlt.length>180))))return prefix+'Apply both crops to the cover photo.';
    if(sheet==='articles'&&row.coverPhoto&&(!coverId(row.coverPhoto)||(row.coverAlt!=null&&(typeof row.coverAlt!=='string'||row.coverAlt.length>180))))return prefix+'Choose a valid cover photo. An image description is optional, up to 180 characters.';
    if(sheet==='articles'&&(!validCreditTitle(row.coverCreditTitle)||!validCreditLink(row.coverCreditLink)||(row.photoCredits!==undefined&&!validPhotoCredits(row.photoCredits))))return prefix+'Use optional credit titles up to 180 characters and valid HTTPS credit links.';
    if(sheet==='media'&&(!validCreditTitle(row.creditTitle)||!validCreditLink(row.creditLink)))return prefix+'Use an optional photo credit title and valid HTTPS link.';
@@ -157,7 +158,7 @@ export class BucsWebEditor {
  constructor(ctx){this.ctx=ctx;this.db=ctx.storage}
  async fetch(req){
   const now=Date.now(),url=new URL(req.url),action=url.pathname.slice(ROUTES.length);
-  if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,deletedArticleIds:site.articleTrash.map(a=>a.id)});}
+  if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,articles:site.data.articles.map(({coverSource,coverFrames,...article})=>article),deletedArticleIds:site.articleTrash.map(a=>a.id)});}
   const account=await this.db.get('owner');
   const sessionId=(req.headers.get('Cookie')??'').match(/(?:^|;\s*)__Host-bucsweb=([a-f0-9]{64})(?:;|$)/)?.[1];
   const sessionKey=sessionId?'session:'+await digest(sessionId):'';
@@ -259,8 +260,9 @@ export class BucsWebEditor {
   if(action==='save'){
    const invalid=validate(b.data);if(invalid)return fail(invalid);
    const pics=attachedPhotos(b.data);
+   for(const a of b.data.articles)if(a.coverSource)pics.add(coverId(a.coverSource));
    if(pics.size>0){
-    const previous=attachedPhotos((await this.db.get('site'))?.data);
+    const saved=(await this.db.get('site'))?.data,previous=attachedPhotos(saved);for(const a of saved?.articles||[])if(a.coverSource)previous.add(coverId(a.coverSource));
     const added=[...pics].filter(id=>!previous.has(id)&&id!==CRESCENT_PHOTO_ID);
     if(added.length>20)return fail('Publish up to 20 new story photos at a time.');
     if(added.length&&(await this.db.get(added.map(id=>'photo:'+id))).size!==added.length)return fail('A story photo is missing. Attach it again before publishing.');

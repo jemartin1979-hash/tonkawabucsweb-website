@@ -98,7 +98,7 @@ function backup(){
 async function publish(){
  const article=section==='articles'?doc.data.articles[sel]:null;
  let disabled=[];
- try{const b=document.getElementById('publish');disabled=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);for(const el of disabled)el.disabled=true;b.disabled=true;const next=await api('save',doc);doc=next;updateLiveIds();dirty=false;render();status('Published to the live website.');if(article){msg.append(nl());const a=add(msg,'a','View Published Article');a.href='/#story/'+encodeURIComponent(article.id);a.target='_blank';a.rel='noopener';}}catch(e){status(e.message,true);for(const el of disabled)el.disabled=false;const b=document.getElementById('publish');if(b)b.disabled=!dirty}
+ try{const b=document.getElementById('publish');disabled=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);for(const el of disabled)el.disabled=true;b.disabled=true;await prepareCovers(doc.data.articles);const next=await api('save',doc);doc=next;updateLiveIds();dirty=false;render();status('Published to the live website.');if(article){msg.append(nl());const a=add(msg,'a','View Published Article');a.href='/#story/'+encodeURIComponent(article.id);a.target='_blank';a.rel='noopener';}}catch(e){status(e.message,true);for(const el of disabled)el.disabled=false;const b=document.getElementById('publish');if(b)b.disabled=!dirty}
 }
 
 function markDirty(){dirty=true;document.getElementById('publish').disabled=false;for(const b of app.querySelectorAll('.publish-local'))b.disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Publish Changes makes them live.';}
@@ -143,20 +143,29 @@ async function openCropDialog(file,prior,anchor,onApply,ratio){
  if(!anchor.isConnected){URL.revokeObjectURL(url);return;}
  const dlg=add(document.body,'dialog');dlg.className='photo-crop-dialog';dlg.setAttribute('aria-label','Photo Preview And Crop');
  add(dlg,'h2','Photo Preview And Crop');
- const instruction=add(dlg,'p','Drag an edge or corner to resize the crop. Drag inside the box to move it. You can also tab to a handle and use the arrow keys.');instruction.className='muted';
+ const instruction=add(dlg,'p',ratio?'Drag the frame to move it. Use Zoom to adjust framing.':'Drag an edge or corner to resize the crop. Drag inside the box to move it. You can also tab to a handle and use the arrow keys.');instruction.className='muted';
  const sourceW=im.naturalWidth,sourceH=im.naturalHeight;
  const full=()=>ratio?startingCrop(sourceW,sourceH,ratio):({left:0,top:0,right:1,bottom:1});
  let state=prior?{...prior}:full(),active=null;
- const shape=field(dlg,'crop-shape','Starting Shape','','select',[['','Freeform'],['1.7777777778','Wide (16:9)'],['2.45','Homepage Card'],['1','Square'],['0.8','Portrait (4:5)']]);
- if(ratio){shape.closest('label').style.display='none';add(dlg,'strong',ratio<1?'Portrait · 4:5':'Landscape · 16:9');}
- shape.closest('label').className='crop-shape';
+ const shape=ratio?null:field(dlg,'crop-shape','Starting Shape','','select',[['','Freeform'],['1.7777777778','Wide (16:9)'],['2.45','Homepage Card'],['1','Square'],['0.8','Portrait (4:5)']]);
+ let zoom;
+ if(ratio){
+  add(dlg,'strong',ratio<1?'Portrait · 4:5':'Landscape · 16:9');
+  zoom=field(dlg,'zoom','Zoom','1','range');
+  zoom.min='1';zoom.max='6';zoom.step='.01';zoom.value=String((full().right-full().left)/(state.right-state.left));
+  zoom.oninput=()=>{
+   const f=full(),w=(f.right-f.left)/+zoom.value,h=(f.bottom-f.top)/+zoom.value;
+   const left=cropClamp((state.left+state.right-w)/2,0,1-w),top=cropClamp((state.top+state.bottom-h)/2,0,1-h);
+   state={left,top,right:left+w,bottom:top+h};paint();
+  };
+ }else shape.closest('label').className='crop-shape';
  const frame=div(dlg,'crop-frame');
  const stage=div(frame,'crop-stage');stage.style.setProperty('--crop-display',Math.max(1,Math.min(860,Math.floor(490*sourceW/sourceH),sourceW))+'px');
  const img=add(stage,'img');img.src=url;img.alt='Photo being cropped';img.draggable=false;
  const box=div(stage,'crop-box');box.setAttribute('role','group');box.setAttribute('aria-label','Crop box');
  const mover=button(box,'Move crop',null,'crop-move');
  const handles=[['nw','Top left'],['n','Top edge'],['ne','Top right'],['e','Right edge'],['se','Bottom right'],['s','Bottom edge'],['sw','Bottom left'],['w','Left edge']];
- for(const [edge,label] of handles)bind(button(box,label,null,'crop-handle crop-'+edge),edge);
+ if(!ratio)for(const [edge,label] of handles)bind(button(box,label,null,'crop-handle crop-'+edge),edge);
  bind(mover,'move');
  const live=add(dlg,'p');live.className='crop-size muted';live.setAttribute('aria-live','polite');
  const actions=div(dlg,'toolbar');
@@ -171,15 +180,7 @@ async function openCropDialog(file,prior,anchor,onApply,ratio){
  }
  function change(origin,edge,dx,dy,announce){
   const [mX,mY]=minEdges();
-  if(ratio&&edge!=='move'){
-   const w=origin.right-origin.left,h=origin.bottom-origin.top;
-   const x=edge.includes('w')?1:edge.includes('e')?0:.5,y=edge.includes('n')?1:edge.includes('s')?0:.5;
-   const ax=origin.left+x*w,ay=origin.top+y*h;
-   const sx=(1-2*x)*dx/w,sy=(1-2*y)*dy/h;
-   const scale=Math.min(x?ax/(x*w):Infinity,x<1?(1-ax)/((1-x)*w):Infinity,y?ay/(y*h):Infinity,y<1?(1-ay)/((1-y)*h):Infinity,Math.max(Math.min(1,Math.max(mX/w,mY/h)),1+(Math.abs(sx)>Math.abs(sy)?sx:sy)));
-   state={left:ax-x*w*scale,right:ax+(1-x)*w*scale,top:ay-y*h*scale,bottom:ay+(1-y)*h*scale};paint(announce);return;
-  }
-  state=resizeCrop(origin,edge,dx,dy,Math.min(mX,origin.right-origin.left),Math.min(mY,origin.bottom-origin.top));shape.value='';paint(announce);
+  state=resizeCrop(origin,edge,dx,dy,Math.min(mX,origin.right-origin.left),Math.min(mY,origin.bottom-origin.top));if(shape)shape.value='';paint(announce);
  }
  function bind(control,edge){
   control.addEventListener('pointerdown',e=>{
@@ -195,21 +196,22 @@ async function openCropDialog(file,prior,anchor,onApply,ratio){
    if(!d)return;e.preventDefault();const step=e.shiftKey ? .05 : .01;change(state,edge,d[0]*step,d[1]*step,true);
   });
  }
- shape.addEventListener('change',()=>{state=shape.value?startingCrop(sourceW,sourceH,+shape.value):{...state};paint();});
- button(actions,'Reset',()=>{state=full();shape.value='';paint();});
+ shape?.addEventListener('change',()=>{state=shape.value?startingCrop(sourceW,sourceH,+shape.value):{...state};paint();});
+ button(actions,'Reset',()=>{state=full();if(shape)shape.value='';if(zoom)zoom.value='1';paint();});
  button(actions,'Cancel',()=>dlg.close());
- button(actions,'Apply Crop',()=>{const r=savedCropRect(sourceW,sourceH,state);onApply(r.w===sourceW&&r.h===sourceH?null:{...state});dlg.close();},'');
+ button(actions,'Apply Crop',()=>{const r=savedCropRect(sourceW,sourceH,state);onApply(!ratio&&r.w===sourceW&&r.h===sourceH?null:{...state});dlg.close();},'');
  dlg.addEventListener('close',()=>{URL.revokeObjectURL(url);dlg.remove();if(anchor.isConnected)anchor.focus();},{once:true});
  paint();dlg.showModal();
 }
-function photoChooser(node,key,label,{multiple=false,ratio}={}){
+function photoChooser(node,key,label,{multiple=false,onChoose}={}){
  const group=div(node,'photo-file-group');
  const wrap=add(group,'label');wrap.className='photo-drop';const title=add(wrap,'strong',label);title.className='photo-drop-title';
  const help=add(wrap,'span',multiple?'Drop photos here or click to browse':'Drop a photo here or click to browse');help.className='photo-drop-help';
  const selection=add(wrap,'span','No photo selected');selection.className='photo-drop-selection';selection.setAttribute('aria-live','polite');
  const input=add(wrap,'input');input.type='file';input.name=key;input.accept='image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp';input.multiple=multiple;
  input.setAttribute('aria-label',label);let queue=[];let depth=0;const crops=new Map();
- const preview=button(group,'Preview & Crop',async()=>{const file=queue[0];if(!file)return;preview.disabled=true;try{await openCropDialog(file,crops.get(file),preview,edit=>{if(edit||ratio)crops.set(file,edit||{left:0,top:0,right:1,bottom:1});else crops.delete(file);render();},ratio);}catch{status('This image could not be opened for cropping.',true);}finally{preview.disabled=!queue.length;}},'secondary photo-crop-open');
+ const preview=button(group,'Preview & Crop',async()=>{const file=queue[0];if(!file)return;preview.disabled=true;try{await openCropDialog(file,crops.get(file),preview,edit=>{if(edit)crops.set(file,edit);else crops.delete(file);render();});}catch{status('This image could not be opened for cropping.',true);}finally{preview.disabled=!queue.length;}},'secondary photo-crop-open');
+ if(onChoose)preview.remove();
  function render(){
   wrap.classList.toggle('has-photo',Boolean(queue.length));
   selection.textContent=queue.length?queue[0].name+(crops.has(queue[0])?' · Crop applied':'')+(queue.length>1?' · '+(queue.length-1)+' more queued':''):'No photo selected';
@@ -221,6 +223,7 @@ function photoChooser(node,key,label,{multiple=false,ratio}={}){
   if(list.length>(multiple?10:1)){status(multiple?'Choose up to 10 photos at once.':'Choose one cover photo.',true);return;}
   if(list.some(file=>!supportedPhoto(file))){status('Use JPG, PNG, or WebP photos under 15 MB each.',true);return;}
   crops.clear();queue=list;render();
+  if(onChoose){onChoose(queue[0]);return;}
   status(multiple&&queue.length>1?'Photos selected. Attach each photo in turn.':'Photo selected.');
  }
  input.addEventListener('change',()=>{choose(input.files);input.value='';});
@@ -231,7 +234,7 @@ function photoChooser(node,key,label,{multiple=false,ratio}={}){
   if(!photoFileDrag(e))return;
   e.preventDefault();e.stopPropagation();depth=0;wrap.classList.remove('is-over');choose(e.dataTransfer.files);
  });
- render();return {first:()=>queue[0],crop:()=>crops.get(queue[0]),cropExisting:(file,anchor)=>openCropDialog(file,null,anchor,edit=>{if(!edit&&!ratio)return;edit??={left:0,top:0,right:1,bottom:1};choose([file]);crops.set(file,edit);render();status('Crop ready. Set Cover Photo applies it to this edit.');},ratio),remaining:()=>queue.length,advance:()=>{crops.delete(queue.shift());render();}};
+ render();return {first:()=>queue[0],crop:()=>crops.get(queue[0]),remaining:()=>queue.length,advance:()=>{crops.delete(queue.shift());render();}};
 }
 // A file dropped just outside the target must not replace the editor tab.
 for(const event of ['dragover','drop'])document.addEventListener(event,e=>{if(photoFileDrag(e))e.preventDefault();});
@@ -401,58 +404,84 @@ function attachedCreditPhotos(row,body){
  else for(const m of body.value.matchAll(/!\[[^\]\n]*\]\(([^\s"'<>\)]+)\)/g))keys.push(creditPhotoKey(m[1]));
  return [...new Set(keys.filter(Boolean))];
 }
-function coverTools(shell,row){
- const originals={};
- add(shell,'p','Both covers are required for new articles. Choose a photo, preview and apply the crop, then set each cover before publishing.');
- for(const portrait of [false,true]){
- const key=portrait?'coverPortrait':'coverPhoto',altKey=portrait?'portraitAlt':'coverAlt',name=portrait?'Portrait':'Landscape',other=portrait?'coverPhoto':'coverPortrait';
- const area=div(shell,'article-tools');
- add(area,'h3',name+' Cover');
- add(area,'p',portrait?'4:5 · Right side of article cards':'16:9 · Featured sliders and full articles').className='muted';
- const holder=div(area,'cover-preview'),g=div(area,'grid'),file=photoChooser(g,key+'-file','Choose '+name+' Photo',{ratio:portrait?4/5:16/9});
- const alt=field(g,key+'-description','Image Description (Optional)',row[altKey]||'');alt.maxLength=180;
- const creditTitle=portrait?{}:field(g,'cover-credit-title','Photo Credit Title (Optional)',row.coverCreditTitle||''),creditLink=portrait?{}:field(g,'cover-credit-link','Photo Credit Link (Optional)',row.coverCreditLink||'');
- creditTitle.maxLength=180;creditLink.maxLength=1500;
- const controls=div(area,'toolbar');
- const update=()=>{
-  holder.replaceChildren();
-  if(/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(row[key]||'')){const im=add(holder,'img');im.src=row[key];im.alt=row[altKey]||'Article cover';}
-  else add(holder,'p','No custom cover selected.').className='muted';
-  remove.disabled=cropExisting.disabled=!row[key];
- };
- const apply=button(controls,'Set '+name+' Cover',async()=>{
-  if(!file.first()){status('Choose a cover photo first.',true);return;}
-  if(!file.crop()){status('Use Preview & Crop and apply the '+name+' crop first.',true);return;}
-  const a=alt.value.trim();
-  const fields=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);
-  for(const el of fields)el.disabled=true;
-  status('Preparing the cover photo…');
-  try{
-   const jpeg=await makeJPEG(file.first(),file.crop()), result=await api('upload-photo',{jpeg});
-   if(!/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(result.url||''))throw Error('The upload did not return a cover photo.');
-   row[key]=result.url;row[altKey]=a;originals[key]=file.first();if(!portrait){row.coverCreditTitle=creditTitle.value.trim();row.coverCreditLink=creditLink.value.trim();}file.advance();markDirty();status('Cover set. Both crops must be ready before publishing.');
-  }catch(err){status(err.message,true)}finally{for(const el of fields)el.disabled=false;document.getElementById('publish').disabled=!dirty;update();}
- });
- if(portrait){const live=button(controls,'Publish Changes',publish,'');live.classList.add('publish-local');live.disabled=!dirty;}
- const cropExisting=button(controls,'Crop Current Cover',async()=>{
-  if(!/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(row[key]||''))return;
-  cropExisting.disabled=true;
-  try{const r=await fetch(row[key],{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Error();const blob=await r.blob();if(!/^image\/jpeg(?:;|$)/i.test(blob.type))throw Error();await file.cropExisting(new File([blob],'current-cover.jpg',{type:'image/jpeg'}),cropExisting);}
-  catch{status('The current cover could not be opened for cropping.',true);}
-  finally{cropExisting.disabled=!row[key];}
- });
- const reuse=button(controls,portrait?'Crop From Landscape':'Crop From Portrait',async()=>{
-  if(originals[other])return file.cropExisting(originals[other],reuse);
-  if(!row[other])return status('Set the other cover first.',true);
-  try{const r=await fetch(row[other]);if(!r.ok)throw Error();await file.cropExisting(new File([await r.blob()],'cover.jpg',{type:'image/jpeg'}),reuse);}
-  catch{status('Choose the original file to crop it again.',true);}
- });
- const remove=button(controls,'Remove Cover Photo',()=>{delete row[key];delete row[altKey];delete originals[key];if(!portrait){delete row.coverCreditTitle;delete row.coverCreditLink;}alt.value='';creditTitle.value='';creditLink.value='';markDirty();update();status('Cover photo removed from this edit. Publish Changes to go live.');});
- alt.oninput=()=>{if(row[key]){row[altKey]=alt.value.trim();markDirty();}};
- creditTitle.oninput=()=>{if(row[key]){row.coverCreditTitle=creditTitle.value.trim();markDirty();}};
- creditLink.oninput=()=>{if(row[key]){row.coverCreditLink=creditLink.value.trim();markDirty();}};
- update();
+const coverDrafts=new WeakMap();
+async function prepareCovers(rows){
+ for(const row of rows){
+  const d=coverDrafts.get(row);
+  if(d?.changed&&(!d.landscape||!d.portrait))throw Error('Apply both crops for '+(row.title||'the article')+' before publishing.');
  }
+ for(const row of rows){
+  const d=coverDrafts.get(row);if(!d?.changed)continue;
+  async function upload(edit){return (await api('upload-photo',{jpeg:await makeJPEG(d.file,edit)})).url;}
+  d.source ||= await upload(null);
+  d.wide ||= await upload(d.landscape);
+  d.tall ||= await upload(d.portrait);
+  Object.assign(row,{coverSource:d.source,coverPhoto:d.wide,coverPortrait:d.tall,coverFrames:JSON.stringify([d.landscape,d.portrait]),portraitAlt:row.coverAlt||''});
+ }
+}
+function coverTools(shell,row){
+ const area=div(shell,'article-tools');
+ add(area,'h3','Cover Photo');
+ add(area,'p','Choose one photo. Set both crops, then publish.').className='muted';
+ const g=div(area,'grid'),original=add(g,'img');
+ original.alt='Cover source';original.style.cssText='max-width:100%;max-height:180px;object-fit:contain';
+ let d=coverDrafts.get(row);
+ if(!d){
+  let frames=[];try{frames=JSON.parse(row.coverFrames||'[]')}catch{}
+  d={source:row.coverSource,wide:row.coverPhoto,tall:row.coverPortrait,landscape:frames[0],portrait:frames[1]};
+  coverDrafts.set(row,d);
+ }
+ photoChooser(g,'cover-file','Choose Cover Photo',{onChoose:file=>{
+  d={file,changed:true};coverDrafts.set(row,d);markDirty();refresh();status('Photo selected. Apply both crops.');
+ }});
+ const fields=div(area,'grid');
+ for(const [key,label,max] of [['coverAlt','Image Description (Optional)',180],['coverCreditTitle','Photo Credit Title (Optional)',180],['coverCreditLink','Photo Credit Link (Optional)',1500]]){
+  const input=field(fields,key,label,row[key]||'');input.maxLength=max;
+  input.oninput=()=>{row[key]=input.value.trim();if(key==='coverAlt')row.portraitAlt=row[key];markDirty();};
+ }
+ const panels=div(area,'grid'),views=[];
+ for(const [name,key,out,ratio] of [['Landscape','landscape','wide',16/9],['Portrait','portrait','tall',4/5]]){
+  const panel=div(panels,'article-tools'),preview=add(panel,'img');
+  preview.style.cssText='display:block;width:100%;max-width:'+(ratio<1?144:320)+'px;aspect-ratio:'+ratio+';object-fit:cover;border-radius:7px;margin-bottom:8px';
+  preview.alt=name+' preview';
+  const note=add(panel,'p');
+  const btn=button(panel,'Set '+name+' Crop',async()=>{
+   const draft=d;
+   try{
+    if(!draft.file){
+     const r=await fetch(draft.source||draft.wide,{credentials:'same-origin'});
+     if(!r.ok)throw Error('Choose the original photo again.');
+     draft.file=new File([await r.blob()],'cover.jpg',{type:'image/jpeg'});
+    }
+    if(d!==draft)return;
+    await openCropDialog(d.file,d[key],btn,edit=>{
+     if(d!==draft)return;
+     d[key]=edit;d[out]=null;d.changed=true;markDirty();refresh();
+     status(d.landscape&&d.portrait?'Both crops applied. Ready to publish.':name+' applied. Set the other crop.');
+    },ratio);
+   }catch(e){status(e.message,true);}
+  });
+  views.push(async()=>{
+   const draft=d,edit=d[key];btn.disabled=!(d.file||d.source||d.wide);
+   note.textContent=(ratio<1?'Article cards · 4:5':'Featured stories · 16:9')+(edit?' · Applied':d[out]?' · Current':' · Required');
+   preview.style.display=d[out]||edit?'block':'none';
+   if(d[out])preview.src=d[out];
+   else if(edit)try{
+    const jpeg=await makeJPEG(d.file,edit);
+    if(d===draft&&edit===d[key])preview.src='data:image/jpeg;base64,'+jpeg;
+   }catch(e){status(e.message,true);}
+  });
+ }
+ function refresh(){
+  original.hidden=!(d.file||d.source||d.wide);
+  if(d.file){
+   const url=URL.createObjectURL(d.file);original.onload=original.onerror=()=>URL.revokeObjectURL(url);original.src=url;
+  }else if(!original.hidden)original.src=d.source||d.wide;
+  for(const render of views)render();
+ }
+ const controls=div(area,'toolbar');
+ const live=button(controls,'Publish Changes',publish,'');live.classList.add('publish-local');live.disabled=!dirty;
+ refresh();
 }
 function articleTools(shell,row,body){
  const area=div(shell,'article-tools');add(area,'h3','Story Photos And Preview');
