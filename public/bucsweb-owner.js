@@ -100,9 +100,46 @@ async function publish(){
  try{const b=document.getElementById('publish');disabled=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);for(const el of disabled)el.disabled=true;b.disabled=true;const next=await api('save',doc);doc=next;updateLiveIds();dirty=false;render();status('Published to the live website.');if(article){msg.append(nl());const a=add(msg,'a','View Published Article');a.href='/#story/'+encodeURIComponent(article.id);a.target='_blank';a.rel='noopener';}}catch(e){status(e.message,true);for(const el of disabled)el.disabled=false;const b=document.getElementById('publish');if(b)b.disabled=!dirty}
 }
 
-function markDirty(){dirty=true;document.getElementById('publish').disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Publish Changes makes them live.';}
+function markDirty(){dirty=true;document.getElementById('publish').disabled=false;for(const b of app.querySelectorAll('.publish-local'))b.disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Publish Changes makes them live.';}
+
+function supportedPhoto(file){
+ if(!file||file.size>15*1024*1024||!file.size)return false;
+ return /^image\/(jpeg|png|webp)$/i.test(file.type)||(!file.type&&/\.(?:jpe?g|png|webp)$/i.test(file.name));
+}
+function photoFileDrag(e){return Array.from(e.dataTransfer?.types||[]).includes('Files')||Boolean(e.dataTransfer?.files?.length);}
+function photoChooser(node,key,label,{multiple=false}={}){
+ const wrap=add(node,'label');wrap.className='photo-drop';const title=add(wrap,'strong',label);title.className='photo-drop-title';
+ const help=add(wrap,'span',multiple?'Drop photos here or click to browse':'Drop a photo here or click to browse');help.className='photo-drop-help';
+ const selection=add(wrap,'span','No photo selected');selection.className='photo-drop-selection';selection.setAttribute('aria-live','polite');
+ const input=add(wrap,'input');input.type='file';input.name=key;input.accept='image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp';input.multiple=multiple;
+ input.setAttribute('aria-label',label);let queue=[];let depth=0;
+ function render(){
+  wrap.classList.toggle('has-photo',Boolean(queue.length));
+  selection.textContent=queue.length?queue[0].name+(queue.length>1?' · '+(queue.length-1)+' more queued':''):'No photo selected';
+ }
+ function choose(files){
+  if(input.disabled||!files?.length)return;
+  const list=Array.from(files);
+  if(list.length>(multiple?10:1)){status(multiple?'Choose up to 10 photos at once.':'Choose one cover photo.',true);return;}
+  if(list.some(file=>!supportedPhoto(file))){status('Use JPG, PNG, or WebP photos under 15 MB each.',true);return;}
+  queue=list;render();
+  status(multiple&&queue.length>1?'Photos selected. Add a description and attach each photo in turn.':'Photo selected. Add a description before saving it.');
+ }
+ input.addEventListener('change',()=>{choose(input.files);input.value='';});
+ wrap.addEventListener('dragenter',e=>{if(!photoFileDrag(e))return;e.preventDefault();if(input.disabled)return;depth++;wrap.classList.add('is-over');});
+ wrap.addEventListener('dragover',e=>{if(!photoFileDrag(e))return;e.preventDefault();e.dataTransfer.dropEffect=input.disabled?'none':'copy';});
+ wrap.addEventListener('dragleave',()=>{depth=Math.max(0,depth-1);if(!depth)wrap.classList.remove('is-over');});
+ wrap.addEventListener('drop',e=>{
+  if(!photoFileDrag(e))return;
+  e.preventDefault();e.stopPropagation();depth=0;wrap.classList.remove('is-over');choose(e.dataTransfer.files);
+ });
+ return {first:()=>queue[0],remaining:()=>queue.length,advance:()=>{queue.shift();render();}};
+}
+// A file dropped just outside the target must not replace the editor tab.
+for(const event of ['dragover','drop'])document.addEventListener(event,e=>{if(photoFileDrag(e))e.preventDefault();});
+
 async function makeJPEG(file){
- if(!file||!/^image\/(jpeg|png|webp)$/i.test(file.type)||file.size>15*1024*1024)throw Error('Choose a JPG, PNG, or WebP photo under 15 MB.');
+ if(!supportedPhoto(file))throw Error('Choose a JPG, PNG, or WebP photo under 15 MB.');
  const url=URL.createObjectURL(file);
  try{
   const im=new Image();im.src=url;await im.decode();
@@ -146,6 +183,7 @@ function sanitizeArticleHtml(input){
   if(node.nodeType===3){to.append(document.createTextNode(node.textContent));return}
   if(node.nodeType!==1||node.namespaceURI!=='http://www.w3.org/1999/xhtml'||htmlDropTags.has(node.tagName))return;
   if(!htmlArticleTags.has(node.tagName)){for(const child of node.childNodes)walk(child,to,depth+1);return}
+  if(node.tagName==='DIV'&&node.classList.contains('result-wrap')&&node.childElementCount===1&&node.firstElementChild.tagName==='TABLE'){walk(node.firstElementChild,to,depth+1);return;}
   const tag=node.tagName==='H1'?'h2':node.tagName.toLowerCase();
   const el=document.createElement(tag);
   if(tag==='a'){
@@ -236,10 +274,10 @@ function htmlControls(node,row,body){
  }
  switcher.onchange=()=>{
   const html=switcher.value==='html', current=row.bodyFormat||'text';
-  if(!html&&current==='html'&&!window.confirm('Switch back to Article Text? The current HTML will remain as source in the text box.')){switcher.value='html';return;}
+  if(!html&&current==='html'&&!window.confirm('Switch to Article Text? If you publish in this mode, any HTML code will be shown as text.')){switcher.value='html';return;}
   if(html&&current!=='html'&&/\[season-(?:poster|chart|results)\]/.test(body.value)){switcher.value='text';status('Keep this article in Article Text to preserve its live season chart and results.',true);return;}
   row.bodyFormat=switcher.value;source=false;
-  if(html){if(current!=='html')value(textToEditorHtml(body.value));visual.innerHTML=sanitizeArticleHtml(body.value);savedRange=null;}
+  if(html){if(current!=='html'&&!/^\s*<\/?(?:p|div|h[1-4]|figure|img|table|ul|ol|a|strong|em|blockquote|pre|br|hr)\b/i.test(body.value))value(textToEditorHtml(body.value));visual.innerHTML=sanitizeArticleHtml(body.value);savedRange=null;}
   markDirty();refresh();
  };
  if(switcher.value==='html')visual.innerHTML=sanitizeArticleHtml(body.value);
@@ -250,8 +288,7 @@ function coverTools(shell,row){
  const area=div(shell,'article-tools');
  add(area,'h3','Cover Photo');
  add(area,'p','This picture replaces the generic image on the homepage story slider and story card. It does not change the photos in the article.').className='muted';
- const holder=div(area,'cover-preview'),g=div(area,'grid'),file=field(g,'cover-file','Choose A Cover Photo','','file');
- file.accept='image/jpeg,image/png,image/webp';
+ const holder=div(area,'cover-preview'),g=div(area,'grid'),file=photoChooser(g,'cover-file','Choose A Cover Photo');
  const alt=field(g,'cover-description','Image Description',row.coverAlt||'');alt.maxLength=180;
  const controls=div(area,'toolbar');
  const update=()=>{
@@ -261,16 +298,17 @@ function coverTools(shell,row){
   remove.disabled=!row.coverPhoto;
  };
  const apply=button(controls,'Set Cover Photo',async()=>{
-  const a=alt.value.trim();if(!file.files?.[0]||!a){status('Choose a cover photo and enter an image description.',true);return;}
+  const a=alt.value.trim();if(!file.first()||!a){status('Choose a cover photo and enter an image description.',true);return;}
   const fields=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);
   for(const el of fields)el.disabled=true;
   status('Preparing the cover photo…');
   try{
-   const jpeg=await makeJPEG(file.files[0]), result=await api('upload-photo',{jpeg});
+   const jpeg=await makeJPEG(file.first()), result=await api('upload-photo',{jpeg});
    if(!/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(result.url||''))throw Error('The upload did not return a cover photo.');
-   row.coverPhoto=result.url;row.coverAlt=a;file.value='';markDirty();status('Cover photo set. Publish Changes makes it live.');
+   row.coverPhoto=result.url;row.coverAlt=a;file.advance();markDirty();status('Cover photo set in this edit. Choose Publish Changes to update the homepage.');
   }catch(err){status(err.message,true)}finally{for(const el of fields)el.disabled=false;document.getElementById('publish').disabled=!dirty;update();}
  });
+ const live=button(controls,'Publish Changes',publish,'');live.classList.add('publish-local');live.disabled=!dirty;
  const remove=button(controls,'Remove Cover Photo',()=>{delete row.coverPhoto;delete row.coverAlt;alt.value='';markDirty();update();status('Cover photo removed from this edit. Publish Changes to go live.');});
  alt.oninput=()=>{if(row.coverPhoto){row.coverAlt=alt.value.trim();markDirty();}};
  update();
@@ -278,17 +316,17 @@ function coverTools(shell,row){
 function articleTools(shell,row,body){
  const area=div(shell,'article-tools');add(area,'h3','Story Photos And Preview');
  add(area,'p','Place the cursor where the photo should go. Add a short image description and an optional caption. Photos stay private until you publish the article.').className='muted';
- const g=div(area,'grid'),upload=field(g,'story-photo','Choose A Photo','','file'),alt=field(g,'photo-alt','Image Description'),cap=field(g,'photo-caption','Caption (Optional)');
- upload.accept='image/jpeg,image/png,image/webp';alt.maxLength=180;cap.maxLength=220;
+ const g=div(area,'grid'),upload=photoChooser(g,'story-photo','Choose Story Photos',{multiple:true}),alt=field(g,'photo-alt','Image Description'),cap=field(g,'photo-caption','Caption (Optional)');
+ alt.maxLength=180;cap.maxLength=220;
  const controls=div(area,'toolbar');
  const attach=button(controls,'Attach Photo',async()=>{
   const a=alt.value.trim().replace(/[\[\]\r\n]/g,' '), caption=cap.value.trim().replace(/[\r\n]/g,' ');
-  if(!body||!upload.files?.[0]||!a){status('Choose a photo and enter an image description.',true);return}
+  if(!body||!upload.first()||!a){status('Choose a photo and enter an image description.',true);return}
   const fields=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);
   for(const el of fields)el.disabled=true;
   status('Preparing the photo…');
   try{
-   const jpeg=await makeJPEG(upload.files[0]), result=await api('upload-photo',{jpeg});
+   const jpeg=await makeJPEG(upload.first()), result=await api('upload-photo',{jpeg});
    if(!/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(result.url||''))throw Error('The upload did not return a photo.');
    const cursor=body.selectionStart??body.value.length;
    const end=body.value.indexOf('\n',cursor), index=end<0?body.value.length:end;
@@ -297,10 +335,9 @@ function articleTools(shell,row,body){
     const before=body.value.slice(0,index).trimEnd(),after=body.value.slice(index).trimStart();
     body.value=[before,insert,after].filter(Boolean).join('\n\n');body.dispatchEvent(new Event('input'));
    }
-   upload.value='';alt.value='';cap.value='';
-   closePreview();status('Photo attached. Preview it, then publish when ready.');
-   if(!body.closest('label').hidden)body.focus();
-  }catch(err){status(err.message,true)}finally{for(const el of fields)el.disabled=false;document.getElementById('publish').disabled=!dirty;}
+   upload.advance();alt.value='';cap.value='';
+   closePreview();status(upload.remaining()?'Photo attached. Add a description for the next selected photo.':'Photo attached. Preview it, then publish when ready.');
+  }catch(err){status(err.message,true)}finally{for(const el of fields)el.disabled=false;document.getElementById('publish').disabled=!dirty;if(upload.remaining())alt.focus();}
  });
  let frame=null;
  const closePreview=()=>{frame?.remove();frame=null;};
@@ -418,7 +455,7 @@ function render(){
    if(kind==='number'){element.min='0';element.max='999';element.step='1';}
    element.oninput=()=>{row[key]=key==='tags'?[...new Set(element.value.split(',').map(v=>v.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')).filter(Boolean))]:kind==='number'?(element.value===''?null:Number(element.value)):element.value;
     if(section==='games'&&key==='date'){row.label='';row.ts=row.date;}
-    dirty=true;document.getElementById('publish').disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Publish Changes makes them live.';rowSelect.options[sel].textContent=display(row);};
+    markDirty();document.getElementById('editing-tip').textContent='Unsaved changes. Publish Changes makes them live.';rowSelect.options[sel].textContent=display(row);};
   }
   if(section==='articles'){const body=g.querySelector('[name="body"]');htmlControls(g,row,body);tagPicker(g,row);coverTools(shell,row);articleTools(shell,row,body);articleButtons(shell,row);}
   const controls=div(shell,'toolbar');

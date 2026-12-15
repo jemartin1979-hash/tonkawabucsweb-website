@@ -464,6 +464,7 @@ function sanitizeArticleHtml(input){
   if(node.nodeType===3){to.append(document.createTextNode(node.textContent));return}
   if(node.nodeType!==1||node.namespaceURI!=='http://www.w3.org/1999/xhtml'||htmlDropTags.has(node.tagName))return;
   if(!htmlArticleTags.has(node.tagName)){for(const child of node.childNodes)walk(child,to,depth+1);return}
+  if(node.tagName==='DIV'&&node.classList.contains('result-wrap')&&node.childElementCount===1&&node.firstElementChild.tagName==='TABLE'){walk(node.firstElementChild,to,depth+1);return;}
   const tag=node.tagName==='H1'?'h2':node.tagName.toLowerCase();
   const el=document.createElement(tag);
   if(tag==='a'){
@@ -516,12 +517,24 @@ const blank=(t,m)=>'<div class="note"><h2>'+t+'</h2><p>'+m+'</p></div>';
 if(cms?.navigation)document.getElementById('main-nav').innerHTML=displayNav();
 document.getElementById('sports-menu').innerHTML='<a href="#sports"><strong>All Sports</strong></a>'+browseGroups.map(([name,list])=>'<div class="sportgroup">'+name+'</div>'+list.map(([id,label])=>'<a href="#sport/'+id+'">'+label+'</a>').join('')).join('');
 const featureAssets={season:'/media/2026-football-season.png'};
-const featurePhoto=s=>/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(s.coverPhoto||'')?s.coverPhoto:featureAssets[s.id]||s.body?.match(/!\[[^\]]*\]\((\/media\/[a-z0-9/_-]+\.(?:jpg|jpeg|png|webp)|\/api\/bucsweb\/photo\/[a-f0-9]{32})\)/i)?.[1]||'';
+function featurePhoto(s){
+ const cover=String(s.coverPhoto||'');
+ if(/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(cover))return articleHtmlUrl(cover,true);
+ const body=String(s.body||'');
+ if(s.bodyFormat==='html'){
+  const safe=document.createElement('template');safe.innerHTML=sanitizeArticleHtml(body);
+  const image=safe.content.querySelector('img[src]');if(image){const url=articleHtmlUrl(image.getAttribute('src'),true);if(url)return url;}
+ }else{
+  const pics=body.matchAll(/^!\[[^\]\n]*\]\(([^\s"'<>\)]+)\)(?:[ \t]+.*)?$/gm);
+  for(const m of pics){const url=articleHtmlUrl(m[1],true);if(url)return url;}
+ }
+ return featureAssets[s.id]||'';
+}
 const featureKind=s=>/basketball/.test(s.sport)?'basketball':/wrestling/.test(s.sport)?'wrestling':/football/.test(s.sport)?'football':'community';
 const featureArt=s=>{
  const photo=featurePhoto(s),kind=featureKind(s);
  const field=kind==='basketball'?'<path d="M50 45h660v330H50z M380 45v330 M50 131h144v158H50 M710 131H566v158h144 M50 78c255 0 255 264 0 264 M710 78c-255 0-255 264 0 264"/><circle cx="380" cy="210" r="62"/><circle cx="105" cy="210" r="14"/><circle cx="655" cy="210" r="14"/>':kind==='wrestling'?'<rect x="80" y="25" width="600" height="370" rx="36"/><circle cx="380" cy="210" r="175"/><circle cx="380" cy="210" r="47"/><path d="M348 207h64m-64 7h64"/ >':kind==='football'?'<path d="M45 65h670v290H45z M120 65v290 M185 65v290 M250 65v290 M315 65v290 M380 65v290 M445 65v290 M510 65v290 M575 65v290 M640 65v290"/ >':'<path d="M-40 375 500 20 M40 435 630 20 M160 445 750 30 M280 445 810 70"/ >';
- return '<div class="feature-art '+kind+'" aria-hidden="true">'+(photo?'<img src="'+photo+'" alt="" decoding="async">':'<svg viewBox="0 0 760 420" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="4">'+field.replaceAll('/ >','/>')+'</svg><img class="art-flag" src="/bucsweb-flag.svg" alt="" decoding="async">')+'</div>';
+ return '<div class="feature-art '+kind+'" aria-hidden="true">'+(photo?'<img src="'+escapeHTML(photo)+'" alt="" decoding="async" referrerpolicy="no-referrer">':'<svg viewBox="0 0 760 420" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="4">'+field.replaceAll('/ >','/>')+'</svg><img class="art-flag" src="/bucsweb-flag.svg" alt="" decoding="async">')+'</div>';
 };
 function scoreboardCard([date,stage,score]){
  const result=String(score).match(/^(.+?)\s+(\d+)\s*,\s*(.+?)\s+(\d+)$/);
