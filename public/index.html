@@ -80,6 +80,9 @@ body.homepage{background:#f7f7f5;color:#171717}
 .feature-art.community{background:radial-gradient(ellipse at 80% 25%,#7b543d 0,#412d24 40%,#171210 83%)}
 .feature-art>svg{position:absolute;inset:-14% -8%;width:116%;height:128%;color:#ffe1c4;opacity:.23;transform:rotate(-15deg) scale(1.13)}
 .feature-art>img:not(.art-flag){width:100%;height:100%;object-fit:cover;object-position:50% 34%}
+.feature-art>img.wrestling-mat-art{opacity:.43;object-position:center;mix-blend-mode:screen;filter:grayscale(1) sepia(.12)}
+.story-thumb .feature-art>img.wrestling-mat-art{opacity:.5}
+.sport-story-feature{margin:0 0 1rem}.sport-story-feature .front-feature{min-height:clamp(320px,42vw,520px);border-radius:.35rem}
 .feature-art>img[src$="/api/bucsweb/photo/b0fb234a143ab252964f52a59de5235e"]{object-position:50% 8%}
 .feature-photo-credit{position:absolute;top:.5rem;right:.5rem;max-width:85%;padding:.22rem .45rem;border-radius:.3rem;color:#fff;background:#16100fbd;font-size:.72rem;line-height:1.25;text-align:right}
 .photo-credit{display:block;color:var(--muted,#c7b7a8);font-size:.84rem;line-height:1.4;margin:.25rem 0}.photo-credit a{color:#ffb789;text-decoration:underline;text-underline-offset:2px}.story-cover{margin-top:.3rem!important}
@@ -385,7 +388,7 @@ const storyTags=s=>[...new Set([...(s.tags||[]),s.sport].filter(t=>/^[a-z0-9][a-
 const tagged=(s,t)=>{
  const list=storyTags(s),aliases={highlights:'highlight',spotlights:'spotlight','athlete-spotlight':'spotlight'};
  const want=aliases[t]||t;
- return list.some(t=>(aliases[t]||t)===want||(want==='basketball'&&t.endsWith('-basketball')));
+ return list.some(t=>(aliases[t]||t)===want||(['basketball','wrestling','cross-country'].includes(want)&&t.endsWith('-'+want)));
 };
 const tagName=t=>Object.hasOwn(sports,t)?sports[t]:t.split('-').map(word=>word.charAt(0).toUpperCase()+word.slice(1)).join(' ');
 const tagLinks=(tags,active='')=>'<div class="article-tags" aria-label="Article Tags">'+tags.map(t=>'<a href="#news/'+t+'"'+(active===t?' aria-current="page"':'')+'>'+tagName(t)+'</a>').join('')+'</div>';
@@ -564,11 +567,11 @@ function featurePhoto(s){
  }
  return featureAssets[s.id]||'';
 }
-const featureKind=s=>/basketball/.test(s.sport)?'basketball':/wrestling/.test(s.sport)?'wrestling':/football/.test(s.sport)?'football':'community';
+const featureKind=s=>/basketball/.test(s.sport)?'basketball':/wrestling/.test(s.sport)?'wrestling':/football/.test(s.sport)?'football':tagged(s,'wrestling')?'wrestling':tagged(s,'basketball')?'basketball':'community';
 const featureArt=s=>{
  const photo=featurePhoto(s),kind=featureKind(s),credit=photo?photoCreditFor(s,photo):null;
  const field=kind==='basketball'?'<path d="M50 45h660v330H50z M380 45v330 M50 131h144v158H50 M710 131H566v158h144 M50 78c255 0 255 264 0 264 M710 78c-255 0-255 264 0 264"/><circle cx="380" cy="210" r="62"/><circle cx="105" cy="210" r="14"/><circle cx="655" cy="210" r="14"/>':kind==='wrestling'?'<rect x="80" y="25" width="600" height="370" rx="36"/><circle cx="380" cy="210" r="175"/><circle cx="380" cy="210" r="47"/><path d="M348 207h64m-64 7h64"/ >':kind==='football'?'<path d="M45 65h670v290H45z M120 65v290 M185 65v290 M250 65v290 M315 65v290 M380 65v290 M445 65v290 M510 65v290 M575 65v290 M640 65v290"/ >':'<path d="M-40 375 500 20 M40 435 630 20 M160 445 750 30 M280 445 810 70"/ >';
- return '<div class="feature-art '+kind+'" aria-hidden="true">'+(photo?'<img src="'+escapeHTML(photo)+'" alt="" decoding="async" referrerpolicy="no-referrer">'+(credit?.title?'<span class="feature-photo-credit">Photo: '+escapeHTML(credit.title)+'</span>':''):'<svg viewBox="0 0 760 420" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="4">'+field.replaceAll('/ >','/>')+'</svg><img class="art-flag" src="/bucsweb-flag.svg" alt="" decoding="async">')+'</div>';
+ return '<div class="feature-art '+kind+'" aria-hidden="true">'+(photo?'<img src="'+escapeHTML(photo)+'" alt="" decoding="async" referrerpolicy="no-referrer">'+(credit?.title?'<span class="feature-photo-credit">Photo: '+escapeHTML(credit.title)+'</span>':''):kind==='wrestling'?'<img class="wrestling-mat-art" src="/media/tonkawa-wrestling-mat.webp" alt="" decoding="async">':'<svg viewBox="0 0 760 420" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="4">'+field.replaceAll('/ >','/>')+'</svg><img class="art-flag" src="/bucsweb-flag.svg" alt="" decoding="async">')+'</div>';
 };
 function scoreboardCard([date,stage,score]){
  const result=String(score).match(/^(.+?)\s+(\d+)\s*,\s*(.+?)\s+(\d+)$/);
@@ -583,8 +586,13 @@ function fixtureNow(e,parts){
  if(!m)return true;
  return (+m[1]%12+(m[3].toLowerCase()==='p'?12:0))*60+(+m[2])>=parts.minute;
 }
+function storySlider(head,label='Featured Stories',heading='h1'){
+ if(!head.length)return '';
+ const slides=head.map((s,i)=>'<article class="feature-slide"'+(i?' hidden inert':'')+'>'+featureArt(s)+'<div class="feature-copy"><p class="feature-tag">'+s.tag.split(/\s+[·•]\s+/)[0]+'</p><'+heading+' class="feature-title"><a href="#story/'+escapeHTML(s.id)+'">'+s.title+'</a></'+heading+'><a class="feature-link" href="#story/'+escapeHTML(s.id)+'">Read Story <span aria-hidden="true">›</span></a></div></article>').join('');
+ return '<section class="front-feature" aria-label="'+escapeHTML(label)+'" aria-roledescription="carousel">'+slides+(head.length>1?'<div class="feature-controls" role="group" aria-label="Choose A Featured Story">'+head.map((s,i)=>'<button type="button" data-front-slide="'+i+'" aria-pressed="'+(i===0)+'" aria-label="Show Story '+(i+1)+'"><span></span></button>').join('')+'<button type="button" class="feature-play" aria-label="Pause Featured Stories">Pause</button></div>':'')+'</section>';
+}
 function home(){
- const latest=orderedStories(), head=latest.slice(0,4), featured=head[0];
+ const latest=orderedStories(), head=latest.slice(0,4);
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(({type,value})=>[type,value]));
  const parts={day:p.year+'-'+p.month+'-'+p.day,minute:+p.hour*60+(+p.minute)};
  const wrestlingUpcoming=[['Boys Wrestling',boysWrestling],['Girls Wrestling',girlsWrestling]].flatMap(([category,rows])=>rows.map(([date,op,time,place])=>({date,label:dateLabel(date),title:place==='Away'?'Tonkawa At '+op:place==='Home'?op+' At Tonkawa':op,time,place,sport:'wrestling',category}))).filter(e=>!allFixtures.some(f=>f.sport==='wrestling'&&f.date===e.date&&f.title===e.title));
@@ -594,9 +602,8 @@ function home(){
  const recent=[...scores].sort((a,b)=>(Date.parse(b[0])||0)-(Date.parse(a[0])||0)).slice(0,2);
  const highlighted=latest.filter(s=>tagged(s,'highlight')||tagged(s,'spotlight')).slice(0,3);
  const section=(title,link,cta)=>'<div class="front-section"><h2>'+title+'</h2><span aria-hidden="true"></span><a href="'+link+'">'+cta+'</a></div>';
- const slides=head.map((s,i)=>'<article class="feature-slide"'+(i?' hidden':'')+'>'+featureArt(s)+'<div class="feature-copy"><p class="feature-tag">'+s.tag.split(/\s+[·•]\s+/)[0]+'</p><h1 class="feature-title"><a href="#story/'+escapeHTML(s.id)+'">'+s.title+'</a></h1><a class="feature-link" href="#story/'+escapeHTML(s.id)+'">Read Story <span aria-hidden="true">›</span></a></div></article>').join('');
  const rail='<aside class="front-rail" aria-label="Scores and upcoming games"><section class="front-panel"><h2>Buc Scoreboard</h2>'+(recent.length?recent.map(scoreboardCard).join(''):'<p class="rail-empty">No Recent Scores</p>')+'<a class="rail-more" href="#scores">All Scores</a></section><section class="front-panel upcoming-panel"><h2>Up Next</h2>'+(upcoming.length?upcoming.map(e=>'<a class="next-game" href="#sport/'+escapeHTML(e.sport)+'/schedule"><strong>'+e.title+'</strong><span>'+e.label+' · '+localTime(e.time)+'</span><span>'+escapeHTML(e.category||sports[e.sport]||'')+(e.place?' · '+e.place:'')+'</span></a>').join(''):'<p class="rail-empty">No Upcoming Games Listed</p>')+'<a class="rail-more" href="#schedule">Full Schedule</a></section></aside>';
- const feature=featured?'<section class="front-feature" aria-label="Featured Stories" aria-roledescription="carousel">'+slides+(head.length>1?'<div class="feature-controls" role="group" aria-label="Choose A Featured Story">'+head.map((s,i)=>'<button type="button" data-front-slide="'+i+'" aria-pressed="'+(i===0)+'" aria-label="Show Story '+(i+1)+'"><span></span></button>').join('')+'<button type="button" class="feature-play" aria-label="Pause Featured Stories">Pause</button></div>':'')+'</section>':intro('Buc Country','Tonkawa BucsWeb','Independent coverage of Tonkawa sports and school activities.');
+ const feature=storySlider(head)||intro('Buc Country','Tonkawa BucsWeb','Independent coverage of Tonkawa sports and school activities.');
  const card=s=>'<a class="front-story" href="#story/'+escapeHTML(s.id)+'"><div class="story-thumb">'+featureArt(s)+'</div><p>'+s.tag.split(/\s+[·•]\s+/)[0]+'</p><h3>'+s.title+'</h3></a>';
  const garber='<div class="note"><h2>Garber Tournament Brackets</h2><div class="actions">'+btn('#brackets','BucsWeb Bracket')+src(HOST,'Official Host Bracket')+'</div></div>';
  return '<div class="bucs-front"><div class="front-grid">'+feature+rail+'</div>'+(parts.day<='2026-12-12'?garber:'')+section('Latest From Buc Country','#news','All News')+'<div class="front-stories">'+latest.slice(1,4).map(card).join('')+'</div>'+
@@ -711,7 +718,9 @@ function sport(route){
  if(section==='articles')return header+'<h2>'+name+' Articles</h2>'+articleGrid(id);
  if(section==='media')return header+'<h2>'+name+' Photos &amp; Media</h2>'+mediaGrid(id);
  if(section==='schedule')return header+renderSportSchedule(id);
- return header+'<div class="sec-head"><h2>Articles</h2><a href="#sport/'+id+'/articles">All Articles →</a></div>'+articleGrid(id)+
+ const by=sportsStories(id),featured=by.slice(0,4);
+ const articleArea=featured.length?'<div class="sport-story-feature">'+storySlider(featured,name+' Featured Stories','h3')+'</div>'+(by.length>featured.length?grid(by.slice(featured.length).map(storyCard)):''):articleGrid(id);
+ return header+'<div class="sec-head"><h2>Articles</h2><a href="#sport/'+id+'/articles">All Articles →</a></div>'+articleArea+
  '<div class="sec-head"><h2>Photos &amp; Media</h2><a href="#sport/'+id+'/media">All Photos &amp; Media →</a></div>'+mediaGrid(id)+
  '<div class="sec-head"><h2>Schedule &amp; Results</h2><a href="#sport/'+id+'/schedule">Full Schedule →</a></div>'+renderSportSchedule(id);
 }
@@ -840,7 +849,7 @@ function show(move=true){
  stopFront();
  v.innerHTML=(Object.hasOwn(views,key)?views[key]:notFound)();
  if(key==='story'&&st)wireArticleOwner(st);
- if(key==='home')initFront();
+ if(v.querySelector('.front-feature'))initFront();
  document.title=(key==='sport'?(Object.hasOwn(sports,arg.split('/')[0])?sports[arg.split('/')[0]]:'Preview'):key==='story'?(st?.title||'Preview'):pageNames[key]||'Preview')+' | Tonkawa BucsWeb';
  for(const a of document.querySelectorAll('nav a')){if(a.getAttribute('href')==='#'+raw)a.setAttribute('aria-current','page');else if(!a.closest('.sport-submenu'))a.removeAttribute('aria-current');}
  document.getElementById('q').value=key==='search'?arg:'';
