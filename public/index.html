@@ -194,6 +194,13 @@ body.homepage{background:#f7f7f5;color:#171717}
 .story-thumb .feature-art>img.football-field-art{opacity:.58}
 .card.story-pair{display:grid;grid-template-columns:minmax(0,1fr) clamp(62px,21%,94px);gap:12px;align-items:center;overflow-wrap:anywhere}
 .story-pair img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:7px}
+
+/* The dark navigation dropdown must not inherit the homepage's dark text. */
+#main-nav .drop{background:#201c19;color:#f5f1eb}
+#main-nav .drop a{color:#f5f1eb}
+#main-nav .drop a:hover,#main-nav .drop a:focus-visible,#main-nav .drop a[aria-current=page]{color:#ffc095;background:#3a2b23}
+#main-nav .drop a:focus-visible{outline:2px solid #ff9e5c;outline-offset:-2px}
+#main-nav .drop .sportgroup{color:#c9bcb0}
 </style>
 </head>
 <body>
