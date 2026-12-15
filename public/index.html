@@ -80,6 +80,9 @@ body.homepage{background:#f7f7f5;color:#171717}
 .feature-art.community{background:radial-gradient(ellipse at 80% 25%,#7b543d 0,#412d24 40%,#171210 83%)}
 .feature-art>svg{position:absolute;inset:-14% -8%;width:116%;height:128%;color:#ffe1c4;opacity:.23;transform:rotate(-15deg) scale(1.13)}
 .feature-art>img:not(.art-flag){width:100%;height:100%;object-fit:cover;object-position:50% 34%}
+.feature-art>img[src$="/api/bucsweb/photo/b0fb234a143ab252964f52a59de5235e"]{object-position:50% 8%}
+.feature-photo-credit{position:absolute;top:.5rem;right:.5rem;max-width:85%;padding:.22rem .45rem;border-radius:.3rem;color:#fff;background:#16100fbd;font-size:.72rem;line-height:1.25;text-align:right}
+.photo-credit{display:block;color:var(--muted,#c7b7a8);font-size:.84rem;line-height:1.4;margin:.25rem 0}.photo-credit a{color:#ffb789;text-decoration:underline;text-underline-offset:2px}.story-cover{margin-top:.3rem!important}
 .feature-art .art-flag{position:absolute;width:43%;height:auto;right:3%;top:3%;opacity:.72;transform:rotate(-9deg);filter:drop-shadow(0 15px 16px #12090970)}
 .feature-slide::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(0deg,#100b09 2%,#100b09c9 31%,#100b091b 77%),linear-gradient(90deg,#140d0ad6,transparent 84%)}
 .feature-copy{z-index:1;position:relative;padding:1.4rem clamp(1.15rem,3.4vw,3rem) 3.25rem;max-width:54rem}
@@ -417,7 +420,22 @@ const seasonData=()=>football2026.filter(row=>typeof row[4]==='number'&&typeof r
 const seasonResults=()=>'<section id="season-results"><h2>Game-By-Game Results</h2><div class="result-wrap" tabindex="0" aria-label="Scrollable season results"><table class="season-table"><caption>2026 Tonkawa Football · Scores List Tonkawa First</caption><thead><tr><th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Result</th></tr></thead>'+[ ['Regular Season',seasonData().filter(r=>!playoff(r))],['State Playoffs',seasonData().filter(playoff)] ].map(([label,rows])=>'<tbody><tr><th colspan="3" scope="rowgroup">'+label+'</th></tr>'+rows.map(r=>'<tr><td><time datetime="'+r[0]+'">'+r[1]+'</time></td><th scope="row">'+r[2]+'</th><td>'+(r[4]>r[5]?'W ':r[4]===r[5]?'T ':'L ')+r[4]+'–'+r[5]+'</td></tr>').join('')+'</tbody>').join('')+'</table></div></section>';
 const playoff=r=>/First Round|Quarterfinal|Semifinal|State Final/.test(r[3]);
 const seasonChart=()=>'<figure id="season-chart" class="chart"><h2>Points Scored By Game</h2><ul class="chart-bars">'+seasonData().map(r=>'<li><span>'+r[2].replace(/^(?:At |Vs\. )/,'')+'</span><span class="track" aria-hidden="true"><span class="bar" style="width:'+Math.min(100,Math.round(r[4]/80*100))+'%"></span></span><b>'+r[4]+'</b></li>').join('')+'</ul><figcaption>Tonkawa points by opponent, in season order. Bars use a scale of 0–80 points.</figcaption></figure>';
-const bodyLine=p=>{
+function photoKey(raw){
+ const safe=articleHtmlUrl(raw,true);if(!safe)return '';
+ const u=new URL(safe,location.origin);return u.origin===location.origin?u.pathname+u.search:u.href;
+}
+function photoCreditFor(s,url){
+ const key=photoKey(url);if(!key)return null;
+ if(key===photoKey(s?.coverPhoto)&&(s.coverCreditTitle||s.coverCreditLink))return {title:s.coverCreditTitle,link:s.coverCreditLink};
+ return Array.isArray(s?.photoCredits)?s.photoCredits.find(c=>photoKey(c.url)===key):null;
+}
+function photoCreditMarkup(credit){
+ const title=String(credit?.title||'').trim(),link=String(credit?.link||'').trim();
+ if(!title&&!link)return '';
+ const safe=/^https:\/\//i.test(link)?articleHtmlUrl(link):'';
+ return '<span class="photo-credit">Photo credit: '+(safe?'<a href="'+escapeHTML(safe)+'">'+escapeHTML(title||'Source')+'</a>':escapeHTML(title||'Source'))+'</span>';
+}
+const bodyLine=(p,s)=>{
  const internal=p.match(/^\[([^\]\n]+)\]\((#[a-z0-9/-]+)\)$/i);
  if(internal)return '<p>'+src(internal[2],escapeHTML(internal[1]))+'</p>';
  const replay=p.match(/^\[([^\]\n]+)\]\((https:\/\/[^\s"'<>\)]+)\)$/i);
@@ -426,7 +444,8 @@ const bodyLine=p=>{
  if(m){try{
   const u=new URL(m[2],location.origin),uploaded=u.origin===location.origin&&/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(u.pathname)&&!u.search&&!u.hash;
   if(u.protocol==='https:'&&!u.username&&!u.password&&(!m[2].startsWith('/')||m[2].startsWith('/media/')||uploaded)){
-   return '<figure class="article-photo'+(uploaded?' uploaded-photo':'')+'"><img src="'+textSafe(u.href)+'" loading="lazy" alt="'+textSafe(m[1])+'">'+(m[3]?'<figcaption>'+escapeHTML(m[3])+'</figcaption>':'')+'</figure>';
+   const credit=photoCreditMarkup(photoCreditFor(s,u.href));
+   return '<figure class="article-photo'+(uploaded?' uploaded-photo':'')+'"><img src="'+textSafe(u.href)+'" loading="lazy" alt="'+textSafe(m[1])+'">'+(m[3]||credit?'<figcaption>'+(m[3]?escapeHTML(m[3]):'')+credit+'</figcaption>':'')+'</figure>';
   }
  }catch{}}
  return '<p>'+escapeHTML(p)+'</p>';
@@ -490,6 +509,20 @@ function sanitizeArticleHtml(input){
  return output.innerHTML;
 }
 
+function creditedArticleHtml(s){
+ const t=document.createElement('template');t.innerHTML=sanitizeArticleHtml(s.body);
+ for(const im of t.content.querySelectorAll('img[src]')){
+  const credit=photoCreditMarkup(photoCreditFor(s,im.getAttribute('src')));if(!credit)continue;
+  const fig=im.closest('figure');if(fig){let cap=fig.querySelector('figcaption');if(!cap){cap=document.createElement('figcaption');fig.append(cap);}cap.insertAdjacentHTML('beforeend',credit);}else im.insertAdjacentHTML('afterend',credit);
+ }
+ return t.innerHTML;
+}
+function storyCover(s){
+ const photo=articleHtmlUrl(s.coverPhoto,true);
+ if(!photo||String(s.body||'').includes(s.coverPhoto))return '';
+ const credit=photoCreditMarkup(photoCreditFor(s,photo));
+ return '<figure class="article-photo story-cover"><img src="'+escapeHTML(photo)+'" alt="'+escapeHTML(s.coverAlt||'')+'">'+(credit?'<figcaption>'+credit+'</figcaption>':'')+'</figure>';
+}
 function storyButtons(s){
  const extra=Array.isArray(s.buttons)?s.buttons.slice(0,8):[];
  const items=[...(s.link?[{link:s.link,label:s.action||'Learn More',legacy:true}]:[]),...extra];
@@ -502,13 +535,13 @@ function storyButtons(s){
 const storyMarkup=s=>{
  const htmlMode=s.bodyFormat==='html';
  const feature=!htmlMode&&s.body.includes('[season-poster]'), chunks=s.body.split(/\n\s*\n|\n(?=## )/);
- const body=htmlMode?sanitizeArticleHtml(s.body):chunks.flatMap(c=>c.split(/\n(?=\[(?:season-chart|season-results|season-poster)\])|(?<=\[season-(?:chart|results|poster)\])\n/)).filter(Boolean).map(c=>{
+ const body=htmlMode?creditedArticleHtml(s):chunks.flatMap(c=>c.split(/\n(?=\[(?:season-chart|season-results|season-poster)\])|(?<=\[season-(?:chart|results|poster)\])\n/)).filter(Boolean).map(c=>{
   if(c==='[season-chart]')return seasonChart();if(c==='[season-results]')return seasonResults();if(c==='[season-poster]')return poster();
   const table=articleTable(c);if(table)return table;
-  if(c.startsWith('## ')){const lines=c.split('\n'), heading=lines.shift().slice(3);return '<h2>'+escapeHTML(heading)+'</h2>'+lines.filter(Boolean).map(bodyLine).join('')}
-  return c.split('\n').filter(Boolean).map(bodyLine).join('');
+  if(c.startsWith('## ')){const lines=c.split('\n'), heading=lines.shift().slice(3);return '<h2>'+escapeHTML(heading)+'</h2>'+lines.filter(Boolean).map(p=>bodyLine(p,s)).join('')}
+  return c.split('\n').filter(Boolean).map(p=>bodyLine(p,s)).join('');
  }).join('');
- return intro(s.tag,s.title,s.deck)+(s.date?'<p class="story-date">By Tonkawa BucsWeb · '+storyDate(s)+'</p>':'')+tagLinks(storyTags(s))+ '<article class="card score-feature'+(feature?' feature-article':'')+'">'+(feature?'<nav class="story-anchor-nav" aria-label="In This Story"><button type="button" data-story-jump="season-chart">Scoring Chart</button><button type="button" data-story-jump="season-results">Full Results</button></nav>':'')+(s.headline?'<h2>'+escapeHTML(s.headline)+'</h2>':'')+body +storyButtons(s)+'</article>';
+ return intro(s.tag,s.title,s.deck)+(s.date?'<p class="story-date">By Tonkawa BucsWeb · '+storyDate(s)+'</p>':'')+tagLinks(storyTags(s))+ '<article class="card score-feature'+(feature?' feature-article':'')+'">'+(feature?'<nav class="story-anchor-nav" aria-label="In This Story"><button type="button" data-story-jump="season-chart">Scoring Chart</button><button type="button" data-story-jump="season-results">Full Results</button></nav>':'')+(s.headline?'<h2>'+escapeHTML(s.headline)+'</h2>':'')+storyCover(s)+body +storyButtons(s)+'</article>';
 };
 const sportCard=([id,name])=>'<a class="card sport" href="#sport/'+id+'"><h3>'+name+'</h3><small>Open Sport Coverage →</small></a>';
 const game=e=>'<div class="game"><time datetime="'+e.ts+'">'+localTime(e.time)+'</time><div><strong>'+e.title+'</strong><small>'+sports[e.sport]+'</small></div></div>';
@@ -533,9 +566,9 @@ function featurePhoto(s){
 }
 const featureKind=s=>/basketball/.test(s.sport)?'basketball':/wrestling/.test(s.sport)?'wrestling':/football/.test(s.sport)?'football':'community';
 const featureArt=s=>{
- const photo=featurePhoto(s),kind=featureKind(s);
+ const photo=featurePhoto(s),kind=featureKind(s),credit=photo?photoCreditFor(s,photo):null;
  const field=kind==='basketball'?'<path d="M50 45h660v330H50z M380 45v330 M50 131h144v158H50 M710 131H566v158h144 M50 78c255 0 255 264 0 264 M710 78c-255 0-255 264 0 264"/><circle cx="380" cy="210" r="62"/><circle cx="105" cy="210" r="14"/><circle cx="655" cy="210" r="14"/>':kind==='wrestling'?'<rect x="80" y="25" width="600" height="370" rx="36"/><circle cx="380" cy="210" r="175"/><circle cx="380" cy="210" r="47"/><path d="M348 207h64m-64 7h64"/ >':kind==='football'?'<path d="M45 65h670v290H45z M120 65v290 M185 65v290 M250 65v290 M315 65v290 M380 65v290 M445 65v290 M510 65v290 M575 65v290 M640 65v290"/ >':'<path d="M-40 375 500 20 M40 435 630 20 M160 445 750 30 M280 445 810 70"/ >';
- return '<div class="feature-art '+kind+'" aria-hidden="true">'+(photo?'<img src="'+escapeHTML(photo)+'" alt="" decoding="async" referrerpolicy="no-referrer">':'<svg viewBox="0 0 760 420" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="4">'+field.replaceAll('/ >','/>')+'</svg><img class="art-flag" src="/bucsweb-flag.svg" alt="" decoding="async">')+'</div>';
+ return '<div class="feature-art '+kind+'" aria-hidden="true">'+(photo?'<img src="'+escapeHTML(photo)+'" alt="" decoding="async" referrerpolicy="no-referrer">'+(credit?.title?'<span class="feature-photo-credit">Photo: '+escapeHTML(credit.title)+'</span>':''):'<svg viewBox="0 0 760 420" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="4">'+field.replaceAll('/ >','/>')+'</svg><img class="art-flag" src="/bucsweb-flag.svg" alt="" decoding="async">')+'</div>';
 };
 function scoreboardCard([date,stage,score]){
  const result=String(score).match(/^(.+?)\s+(\d+)\s*,\s*(.+?)\s+(\d+)$/);
@@ -657,7 +690,7 @@ function mediaFor(sport=''){
  }
  return [...records,...additional];
 }
-const mediaCard=m=>'<article class="card media-card">'+(approvedImage(m.image)?'<img class="bracket" src="'+escapeHTML(approvedImage(m.image))+'" loading="lazy" alt="'+escapeHTML(m.alt||m.title)+'">':'')+'<h3>'+escapeHTML(m.title)+'</h3>'+(m.caption?'<p>'+escapeHTML(m.caption)+'</p>':'')+(m.link?src(escapeHTML(m.link),'View Media'):'')+'</article>';
+const mediaCard=m=>'<article class="card media-card">'+(approvedImage(m.image)?'<img class="bracket" src="'+escapeHTML(approvedImage(m.image))+'" loading="lazy" alt="'+escapeHTML(m.alt||m.title)+'">':'')+'<h3>'+escapeHTML(m.title)+'</h3>'+(m.caption?'<p>'+escapeHTML(m.caption)+'</p>':'')+(m.image?photoCreditMarkup({title:m.creditTitle,link:m.creditLink}):'')+(m.link?src(escapeHTML(m.link),'View Media'):'')+'</article>';
 const mediaGrid=sport=>{const set=mediaFor(sport);return set.length?grid(set.map(mediaCard)):blank('No Media Yet','Photos, graphics, and videos will appear here as they’re added.');};
 const articleGrid=id=>{const by=sportsStories(id);return by.length?grid(by.map(storyCard)):blank('No Articles Yet','Stories tagged for this sport will appear here.');};
 function sportNav(id,cur){

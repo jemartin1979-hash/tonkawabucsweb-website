@@ -21,7 +21,7 @@ const cleanToken=location.hash.slice(1);if(cleanToken)history.replaceState(null,
 const tabs={
  articles:['Articles',[['title','Headline'],['date','Article Date','date'],['publishedTime','Publication Time (Central, Optional)','time'],['sport','Sport Or Category','category'],['tag','Display Category'],['tags','Tags (Comma-Separated)'],['deck','Short Summary','textarea'],['headline','Optional Inside Headline'],['body','Article Body','textarea'],['link','Optional Button Link'],['action','Button Label'],['id','Article Link ID']]],
  games:['Game Schedules',[['title','Matchup Or Event'],['date','Date','date'],['sport','Sport','sport'],['time','Time, Status, Or Final Score'],['place','Venue Or Home / Away'],['label','Optional Display Date'],['url','Optional Event Link'],['sourceLabel','Event Link Label'],['id','Event ID']]],
- media:['Photos & Media',[['title','Title'],['sport','Sport Or Category','category'],['caption','Caption'],['image','Image URL'],['alt','Image Description For Screen Readers'],['link','Optional Gallery, Video, Or Article Link'],['id','Media ID']]],
+ media:['Photos & Media',[['title','Title'],['sport','Sport Or Category','category'],['caption','Caption'],['image','Image URL'],['alt','Image Description For Screen Readers'],['creditTitle','Photo Credit Title (Optional)'],['creditLink','Photo Credit Link (Optional)'],['link','Optional Gallery, Video, Or Article Link'],['id','Media ID']]],
  brackets:['Brackets',[['title','Bracket Title'],['category','Sport Or Category'],['intro','Short Description'],['image','Bracket Image URL'],['alt','Image Description For Screen Readers'],['host','Host Link (If No BucsWeb Bracket)'],['id','Bracket ID']]],
  navigation:['Menus',[['label','Menu Label'],['link','Destination Link'],['group','Menu Group']]],
  teams:['Sports & Coaches',[['name','Sport Name'],['group','Season Or Menu Group'],['coach','Head Coach'],['id','Sport Link ID']]],
@@ -374,12 +374,32 @@ function htmlControls(node,row,body){
  refresh();
 }
 
+function creditPhotoKey(raw){
+ const safe=articleHtmlUrl(raw,true);if(!safe)return '';
+ const u=new URL(safe,location.origin);return u.origin===location.origin?u.pathname+u.search:u.href;
+}
+function setPhotoCredit(row,url,title,link){
+ const key=creditPhotoKey(url);if(!key)return;
+ const records=(Array.isArray(row.photoCredits)?row.photoCredits:[]).filter(c=>creditPhotoKey(c.url)!==key);
+ title=String(title||'').trim();link=String(link||'').trim();
+ if(title||link)records.push({url:key,title,link});
+ if(records.length)row.photoCredits=records;else delete row.photoCredits;
+ markDirty();
+}
+function attachedCreditPhotos(row,body){
+ const keys=[];
+ if(row.bodyFormat==='html'){const t=document.createElement('template');t.innerHTML=body.value;for(const im of t.content.querySelectorAll('img[src]'))keys.push(creditPhotoKey(im.getAttribute('src')));}
+ else for(const m of body.value.matchAll(/!\[[^\]\n]*\]\(([^\s"'<>\)]+)\)/g))keys.push(creditPhotoKey(m[1]));
+ return [...new Set(keys.filter(Boolean))];
+}
 function coverTools(shell,row){
  const area=div(shell,'article-tools');
  add(area,'h3','Cover Photo');
- add(area,'p','This picture replaces the generic image on the homepage story slider and story card. It does not change the photos in the article.').className='muted';
+ add(area,'p','The cover appears on the story slider, story card and article. It does not change the other story photos.').className='muted';
  const holder=div(area,'cover-preview'),g=div(area,'grid'),file=photoChooser(g,'cover-file','Choose A Cover Photo');
  const alt=field(g,'cover-description','Image Description (Optional)',row.coverAlt||'');alt.maxLength=180;
+ const creditTitle=field(g,'cover-credit-title','Photo Credit Title (Optional)',row.coverCreditTitle||''),creditLink=field(g,'cover-credit-link','Photo Credit Link (Optional)',row.coverCreditLink||'');
+ creditTitle.maxLength=180;creditLink.maxLength=1500;
  const controls=div(area,'toolbar');
  const update=()=>{
   holder.replaceChildren();
@@ -396,7 +416,7 @@ function coverTools(shell,row){
   try{
    const jpeg=await makeJPEG(file.first(),file.crop()), result=await api('upload-photo',{jpeg});
    if(!/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(result.url||''))throw Error('The upload did not return a cover photo.');
-   row.coverPhoto=result.url;row.coverAlt=a;file.advance();markDirty();status('Cover photo set in this edit. Choose Publish Changes to update the homepage.');
+   row.coverPhoto=result.url;row.coverAlt=a;row.coverCreditTitle=creditTitle.value.trim();row.coverCreditLink=creditLink.value.trim();file.advance();markDirty();status('Cover photo set in this edit. Choose Publish Changes to update the homepage.');
   }catch(err){status(err.message,true)}finally{for(const el of fields)el.disabled=false;document.getElementById('publish').disabled=!dirty;update();}
  });
  const live=button(controls,'Publish Changes',publish,'');live.classList.add('publish-local');live.disabled=!dirty;
@@ -407,8 +427,10 @@ function coverTools(shell,row){
   catch{status('The current cover could not be opened for cropping.',true);}
   finally{cropExisting.disabled=!row.coverPhoto;}
  });
- const remove=button(controls,'Remove Cover Photo',()=>{delete row.coverPhoto;delete row.coverAlt;alt.value='';markDirty();update();status('Cover photo removed from this edit. Publish Changes to go live.');});
+ const remove=button(controls,'Remove Cover Photo',()=>{delete row.coverPhoto;delete row.coverAlt;delete row.coverCreditTitle;delete row.coverCreditLink;alt.value='';creditTitle.value='';creditLink.value='';markDirty();update();status('Cover photo removed from this edit. Publish Changes to go live.');});
  alt.oninput=()=>{if(row.coverPhoto){row.coverAlt=alt.value.trim();markDirty();}};
+ creditTitle.oninput=()=>{if(row.coverPhoto){row.coverCreditTitle=creditTitle.value.trim();markDirty();}};
+ creditLink.oninput=()=>{if(row.coverPhoto){row.coverCreditLink=creditLink.value.trim();markDirty();}};
  update();
 }
 function articleTools(shell,row,body){
@@ -416,6 +438,7 @@ function articleTools(shell,row,body){
  add(area,'p','Place the cursor where the photo should go. You can add a short image description or caption. Photos stay private until you publish the article.').className='muted';
  const g=div(area,'grid'),upload=photoChooser(g,'story-photo','Choose Story Photos',{multiple:true}),alt=field(g,'photo-alt','Image Description (Optional)'),cap=field(g,'photo-caption','Caption (Optional)');
  alt.maxLength=180;cap.maxLength=220;
+ const creditTitle=field(g,'photo-credit-title','Photo Credit Title (Optional)'),creditLink=field(g,'photo-credit-link','Photo Credit Link (Optional)');creditTitle.maxLength=180;creditLink.maxLength=1500;
  const controls=div(area,'toolbar');
  const attach=button(controls,'Attach Photo',async()=>{
   const a=alt.value.replace(/[\[\]\r\n]/g,' ').trim(),caption=cap.value.trim().replace(/[\r\n]/g,' ');
@@ -433,10 +456,23 @@ function articleTools(shell,row,body){
     const before=body.value.slice(0,index).trimEnd(),after=body.value.slice(index).trimStart();
     body.value=[before,insert,after].filter(Boolean).join('\n\n');body.dispatchEvent(new Event('input'));
    }
-   upload.advance();alt.value='';cap.value='';
+   setPhotoCredit(row,result.url,creditTitle.value,creditLink.value);
+   upload.advance();alt.value='';cap.value='';creditTitle.value='';creditLink.value='';refreshCredits();
    closePreview();status(upload.remaining()?'Photo attached. The next selected photo is ready.':'Photo attached. Preview it, then publish when ready.');
   }catch(err){status(err.message,true)}finally{for(const el of fields)el.disabled=false;document.getElementById('publish').disabled=!dirty;if(upload.remaining())alt.focus();}
  });
+ const credits=div(area,'photo-credit-list');
+ function refreshCredits(){
+  credits.replaceChildren();const keys=attachedCreditPhotos(row,body);if(!keys.length)return;
+  add(credits,'h4','Photo Credits');
+  for(const [i,url] of keys.entries()){
+   const record=(row.photoCredits||[]).find(c=>creditPhotoKey(c.url)===url)||{};
+   const entry=div(credits,'photo-credit-entry'),img=add(entry,'img');img.src=url;img.alt='Story photo '+(i+1);img.loading='lazy';
+   const fields=div(entry,'grid'),title=field(fields,'credit-title-'+i,'Photo Credit Title (Optional)',record.title||''),link=field(fields,'credit-link-'+i,'Photo Credit Link (Optional)',record.link||'');
+   title.maxLength=180;link.maxLength=1500;const sync=()=>setPhotoCredit(row,url,title.value,link.value);title.oninput=sync;link.oninput=sync;
+  }
+ }
+ body.addEventListener('input',refreshCredits);refreshCredits();
  let frame=null;
  const closePreview=()=>{frame?.remove();frame=null;};
  button(controls,'Preview Article',()=>{

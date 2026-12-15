@@ -2,6 +2,7 @@ import seed from './bucsweb-content.json';
 const ACTIVATION={"proof":"b8020d0c70b2272617b7fd7b684af70ff3183eb821cb5c4fbac06c06c417e29e","tokenHash":"eae5578480158e455b9f2780cfcb3447877ba58b498e3630d6f7887e2ce456ff"};
 const OWNER='bucsweb', EMAIL='tonkawabucsweb@gmail.com';
 const ROUTES='/api/bucsweb/';
+const CRESCENT_PHOTO_ID='b0fb234a143ab252964f52a59de5235e',CRESCENT_PHOTO_ASSET='/media/crescent-basketball-cover-2026.jpg';
 const encoder=new TextEncoder(), maxSize=700000, maxPhoto=450000;
 const photoId=/^[a-f0-9]{32}$/;
 const photoLinks=text=>[...String(text??'').matchAll(/!\[[^\]\n]*\]\(\/api\/bucsweb\/photo\/([a-f0-9]{32})\)/g)].map(m=>m[1]);
@@ -59,11 +60,17 @@ function withScheduleCorrections(data){
  return out;
 }
 const articleTrash=doc=>Array.isArray(doc?.articleTrash)?doc.articleTrash:[];
+function applyCrescentCover(data,keepExisting=false){
+ const recap=fallback.articles?.find(a=>a.id==='crescent-basketball-sweep-2026');
+ if(!recap||!Array.isArray(data.articles))return data;
+ return {...data,articles:data.articles.map(a=>a.id!==recap.id||(keepExisting&&a.coverPhoto)?a:{...a,coverPhoto:recap.coverPhoto,coverAlt:recap.coverAlt,coverCreditTitle:recap.coverCreditTitle,coverCreditLink:recap.coverCreditLink})};
+}
 function editorView(doc){
- const data=withScheduleCorrections({...fallback,...doc?.data});
+ let data=withScheduleCorrections({...fallback,...doc?.data});
+ if(!doc?.crescentCoverMigrated)data=applyCrescentCover(data);
  const trash=articleTrash(doc), removed=new Set(trash.map(a=>a.id));
  if(removed.size)data.articles=data.articles.filter(a=>!removed.has(a.id));
- return {version:doc?.version??0,data,articleTrash:trash};
+ return {version:doc?.version??0,data,articleTrash:trash,crescentCoverMigrated:true};
 }
 const contentJs=data=>new Response('globalThis.BUCS_DATA='+JSON.stringify(data).replaceAll('<','\\u003c').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029')+';',{headers:{...security,'Content-Type':'application/javascript; charset=utf-8','Cross-Origin-Resource-Policy':'same-origin'}});
 const slug=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9-]{0,79}$/.test(v)&&!['constructor','prototype','__proto__'].includes(v);
@@ -72,9 +79,13 @@ function allowedLink(v){if(!v)return true;if(typeof v!=='string'||v.length>1500|
  if(/^mailto:[\w.+-]+@[\w.-]+$/i.test(v))return true;
  try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password&&!/(^|\.)ossaa(?:\.com|\.net|\.org)$/i.test(u.hostname)&&!/(^|[/?=])ossaa(?:[/?&#=]|$)/i.test(v)}catch{return false}
 }
+const validCreditTitle=v=>v==null||typeof v==='string'&&v.length<=180;
+const validCreditLink=v=>v==null||v===''||typeof v==='string'&&/^https:\/\//i.test(v)&&allowedLink(v);
+const validCreditPhoto=v=>typeof v==='string'&&v.length<=1500&&(/^\/(?:media\/[a-z0-9/_.-]+|api\/bucsweb\/photo\/[a-f0-9]{32})$/i.test(v)&&!v.includes('..')||validCreditLink(v)&&!!v);
+const validPhotoCredits=v=>Array.isArray(v)&&v.length<=100&&v.every(c=>c&&typeof c==='object'&&!Array.isArray(c)&&Object.keys(c).every(k=>['url','title','link'].includes(k))&&validCreditPhoto(c.url)&&validCreditTitle(c.title)&&validCreditLink(c.link))&&new Set(v.map(c=>c.url)).size===v.length;
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 const sheetFields={
- articles:['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags','coverPhoto','coverAlt','bodyFormat','buttons'],
+ articles:['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags','coverPhoto','coverAlt','coverCreditTitle','coverCreditLink','photoCredits','bodyFormat','buttons'],
  games:['id','sport','date','label','time','ts','title','place','url','sourceLabel'],
  navigation:['label','link','group'],
  teams:['id','name','group','coach'],
@@ -87,7 +98,7 @@ const sheetFields={
  scores:['0','1','2'],
  pages:['id','title','intro','body','link','action'],
  brackets:['id','title','intro','category','alt','image','host'],
- media:['id','sport','title','caption','image','link','alt']
+ media:['id','sport','title','caption','image','link','alt','creditTitle','creditLink']
 };
 function validate(data){
  if(!data||Object.getPrototypeOf(data)!==Object.prototype||JSON.stringify(data).length>maxSize) return 'Invalid or oversized site content.';
@@ -98,7 +109,7 @@ function validate(data){
   for(let i=0;i<rows.length;i++){
    const row=rows[i], prefix=sheet+' row '+(i+1)+': ';
    if(!row||Array.isArray(row)!==(fields[0]==='0')||typeof row!=='object'||Object.keys(row).some(k=>!fields.includes(k)))return prefix+'Unexpected field.';
-   for(const [k,v] of Object.entries(row))if(!(sheet==='articles'&&['tags','buttons'].includes(k))&&v!==null&&((typeof v==='string'&&v.length>(k==='body'?24000:1500))||!['string','number'].includes(typeof v)||(typeof v==='number'&&(!Number.isInteger(v)||v<0||v>999))))return prefix+'Invalid field.';
+   for(const [k,v] of Object.entries(row))if(!(sheet==='articles'&&['tags','buttons','photoCredits'].includes(k))&&v!==null&&((typeof v==='string'&&v.length>(k==='body'?24000:1500))||!['string','number'].includes(typeof v)||(typeof v==='number'&&(!Number.isInteger(v)||v<0||v>999))))return prefix+'Invalid field.';
    const req=sheet==='articles'?['id','title','body']:sheet==='games'?['id','sport','date','time','title']:sheet==='teams'?['id','name','group']:sheet==='navigation'?['label','link']:(sheet==='pages'||sheet==='brackets')?['id','title']:sheet==='media'?['id','sport','title']:sheet==='scores'?['0','1','2']:['0','2'];
    if(req.some(k=>typeof row[k]!=='string'||!row[k].trim()))return prefix+'Fill in '+req.join(', ')+'.';
    if(fields.includes('id')){if(!slug(row.id)||ids.has(row.id))return prefix+'IDs must be unique lowercase letters, numbers, or hyphens.';ids.add(row.id)}
@@ -108,6 +119,8 @@ function validate(data){
    if(sheet==='articles'&&row.buttons!==undefined&&(!Array.isArray(row.buttons)||row.buttons.length>8||row.buttons.some(a=>!a||Array.isArray(a)||typeof a!=='object'||Object.keys(a).some(k=>k!=='label'&&k!=='link')||typeof a.label!=='string'||!a.label.trim()||a.label.length>110||typeof a.link!=='string'||!a.link.trim()||!allowedLink(a.link))))return prefix+'Add a label and a valid HTTPS link or site anchor to each button (up to eight).';
    if(sheet==='articles'&&row.bodyFormat&&!['text','html'].includes(row.bodyFormat))return prefix+'Choose Text or HTML Source.';
    if(sheet==='articles'&&row.coverPhoto&&(!coverId(row.coverPhoto)||(row.coverAlt!=null&&(typeof row.coverAlt!=='string'||row.coverAlt.length>180))))return prefix+'Choose a valid cover photo. An image description is optional, up to 180 characters.';
+   if(sheet==='articles'&&(!validCreditTitle(row.coverCreditTitle)||!validCreditLink(row.coverCreditLink)||(row.photoCredits!==undefined&&!validPhotoCredits(row.photoCredits))))return prefix+'Use optional credit titles up to 180 characters and valid HTTPS credit links.';
+   if(sheet==='media'&&(!validCreditTitle(row.creditTitle)||!validCreditLink(row.creditLink)))return prefix+'Use an optional photo credit title and valid HTTPS link.';
    if(sheet==='articles'&&!validDate(row.date))return prefix+'Enter the article date.';
    if(sheet==='games'&&(!validDate(row.date)||!sportIds.has(row.sport)||row.ts&&!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2})?$/.test(row.ts)))return prefix+'Choose a valid date and sport.';
    if(fields[0]==='0'&&sheet!=='scores'&&!validDate(row[0]))return prefix+'Invalid date.';
@@ -120,6 +133,13 @@ export default {async fetch(req,env){
  const u=new URL(req.url), p=u.pathname;
  if(!(p.startsWith(ROUTES)||['/admin','/admin/','/admin.html','/bucsweb-editor','/bucsweb-editor.html'].includes(p)))return env.ASSETS.fetch(req);
  if(u.hostname!=='tonkawabucsweb.com'&&u.hostname!=='www.tonkawabucsweb.com'&&u.hostname!=='localhost'&&u.hostname!=='127.0.0.1')return fail('Not found.',404);
+ if(p===ROUTES+'photo/'+CRESCENT_PHOTO_ID&&noWrite.includes(req.method)){
+  const asset=await env.ASSETS.fetch(new Request(u.origin+CRESCENT_PHOTO_ASSET,{method:req.method}));
+  if(!asset.ok)return fail('Photo not found.',404);
+  const headers=new Headers(asset.headers);for(const [k,v] of Object.entries(security))headers.set(k,v);
+  headers.set('Content-Type','image/jpeg');headers.set('Cross-Origin-Resource-Policy','same-origin');headers.set('Content-Security-Policy',"default-src 'none'; sandbox");
+  return new Response(req.method==='HEAD'?null:asset.body,{status:asset.status,headers});
+ }
  if (p==='/admin.html'||p==='/admin/'||p==='/bucsweb-editor'||p==='/bucsweb-editor.html')return Response.redirect(u.origin+'/admin',308);
  if (p==='/admin'&&noWrite.includes(req.method)){
   const response=await env.ASSETS.fetch(new Request(u.origin+'/bucsweb-editor',{method:req.method}));
@@ -240,7 +260,7 @@ export class BucsWebEditor {
    const pics=attachedPhotos(b.data);
    if(pics.size>0){
     const previous=attachedPhotos((await this.db.get('site'))?.data);
-    const added=[...pics].filter(id=>!previous.has(id));
+    const added=[...pics].filter(id=>!previous.has(id)&&id!==CRESCENT_PHOTO_ID);
     if(added.length>20)return fail('Publish up to 20 new story photos at a time.');
     if(added.length&&(await this.db.get(added.map(id=>'photo:'+id))).size!==added.length)return fail('A story photo is missing. Attach it again before publishing.');
    }
@@ -251,7 +271,8 @@ export class BucsWebEditor {
     if(b.data.articles.some(a=>removed.has(a.id)))return fail('Restore that article from Recently Deleted instead of publishing it from an old tab.',409);
     const existing=editorView(prev).data.articles;
     if(existing.some(a=>!b.data.articles.some(n=>n.id===a.id)))return fail('Use Delete Article to remove an existing article.',409);
-    const doc={version:version+1,data:b.data,articleTrash:trash,savedAt:new Date().toISOString()};
+    const data=!b.crescentCoverMigrated&&!prev?.crescentCoverMigrated?applyCrescentCover(b.data,true):b.data;
+    const doc={version:version+1,data,articleTrash:trash,crescentCoverMigrated:true,savedAt:new Date().toISOString()};
     if(prev)await this.db.put('revision:'+String(version%5),prev);
     await this.db.put('site',doc);return json(editorView(doc));
    });
