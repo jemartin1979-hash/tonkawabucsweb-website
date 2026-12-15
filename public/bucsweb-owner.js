@@ -422,7 +422,7 @@ async function prepareCovers(rows){
 function coverTools(shell,row){
  const area=div(shell,'article-tools');
  add(area,'h3','Cover Photo');
- add(area,'p','Choose one photo. Set both crops, then publish.').className='muted';
+ add(area,'p','Choose one photo and set both crops. The uncropped photo appears in the article; crops appear only in story previews.').className='muted';
  const g=div(area,'grid'),original=add(g,'img');
  original.alt='Cover source';original.style.cssText='max-width:100%;max-height:180px;object-fit:contain';
  let d=coverDrafts.get(row);

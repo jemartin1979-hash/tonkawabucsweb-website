@@ -8,7 +8,7 @@ const photoId=/^[a-f0-9]{32}$/;
 const photoLinks=text=>[...String(text??'').matchAll(/!\[[^\]\n]*\]\(\/api\/bucsweb\/photo\/([a-f0-9]{32})\)/g)].map(m=>m[1]);
 const coverId=v=>typeof v==='string'?v.match(/^\/api\/bucsweb\/photo\/([a-f0-9]{32})$/)?.[1]:null;
 const htmlPhotoLinks=body=>[...String(body??'').matchAll(/<img\b[^>]*?\s+src\s*=\s*(["'])\/api\/bucsweb\/photo\/([a-f0-9]{32})\1/gi)].map(m=>m[2]);
-const attachedPhotos=data=>new Set((data?.articles||[]).flatMap(a=>[...(a.bodyFormat==='html'?htmlPhotoLinks(a.body):photoLinks(a.body)),coverId(a.coverPhoto),coverId(a.coverPortrait)].filter(Boolean)));
+const attachedPhotos=data=>new Set((data?.articles||[]).flatMap(a=>[...(a.bodyFormat==='html'?htmlPhotoLinks(a.body):photoLinks(a.body)),coverId(a.coverSource),coverId(a.coverPhoto),coverId(a.coverPortrait)].filter(Boolean)));
 const asHex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
 const random=(len=32)=>asHex(crypto.getRandomValues(new Uint8Array(len)));
 const digest=async s=>asHex(await crypto.subtle.digest('SHA-256',encoder.encode(s)));
@@ -158,7 +158,7 @@ export class BucsWebEditor {
  constructor(ctx){this.ctx=ctx;this.db=ctx.storage}
  async fetch(req){
   const now=Date.now(),url=new URL(req.url),action=url.pathname.slice(ROUTES.length);
-  if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,articles:site.data.articles.map(({coverSource,coverFrames,...article})=>article),deletedArticleIds:site.articleTrash.map(a=>a.id)});}
+  if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,articles:site.data.articles.map(({coverFrames,...article})=>article),deletedArticleIds:site.articleTrash.map(a=>a.id)});}
   const account=await this.db.get('owner');
   const sessionId=(req.headers.get('Cookie')??'').match(/(?:^|;\s*)__Host-bucsweb=([a-f0-9]{64})(?:;|$)/)?.[1];
   const sessionKey=sessionId?'session:'+await digest(sessionId):'';
@@ -260,9 +260,8 @@ export class BucsWebEditor {
   if(action==='save'){
    const invalid=validate(b.data);if(invalid)return fail(invalid);
    const pics=attachedPhotos(b.data);
-   for(const a of b.data.articles)if(a.coverSource)pics.add(coverId(a.coverSource));
    if(pics.size>0){
-    const saved=(await this.db.get('site'))?.data,previous=attachedPhotos(saved);for(const a of saved?.articles||[])if(a.coverSource)previous.add(coverId(a.coverSource));
+    const saved=(await this.db.get('site'))?.data,previous=attachedPhotos(saved);
     const added=[...pics].filter(id=>!previous.has(id)&&id!==CRESCENT_PHOTO_ID);
     if(added.length>20)return fail('Publish up to 20 new story photos at a time.');
     if(added.length&&(await this.db.get(added.map(id=>'photo:'+id))).size!==added.length)return fail('A story photo is missing. Attach it again before publishing.');

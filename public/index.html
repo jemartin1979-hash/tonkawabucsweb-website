@@ -468,7 +468,7 @@ function photoKey(raw){
 }
 function photoCreditFor(s,url){
  const key=photoKey(url);if(!key)return null;
- if(key===photoKey(s?.coverPhoto)&&(s.coverCreditTitle||s.coverCreditLink))return {title:s.coverCreditTitle,link:s.coverCreditLink};
+ if([s?.coverSource,s?.coverPhoto,s?.coverPortrait].some(p=>photoKey(p)===key)&&(s.coverCreditTitle||s.coverCreditLink))return {title:s.coverCreditTitle,link:s.coverCreditLink};
  return Array.isArray(s?.photoCredits)?s.photoCredits.find(c=>photoKey(c.url)===key):null;
 }
 function photoCreditMarkup(credit){
@@ -560,8 +560,11 @@ function creditedArticleHtml(s){
  return t.innerHTML;
 }
 function storyCover(s){
- const photo=articleHtmlUrl(s.coverPhoto,true);
- if(!photo||String(s.body||'').includes(s.coverPhoto))return '';
+ const original=articleHtmlUrl(s.coverSource,true);
+ // A legacy single cover is its own original; never substitute a known crop.
+ const photo=original||(!s.coverSource&&!s.coverPortrait&&!s.coverFrames?articleHtmlUrl(s.coverPhoto,true):'');
+ const body=String(s.body||''),raw=original?s.coverSource:s.coverPhoto;
+ if(!photo||body.includes(raw)||body.includes(photo))return '';
  const credit=photoCreditMarkup(photoCreditFor(s,photo));
  return '<figure class="article-photo story-cover"><img src="'+escapeHTML(photo)+'" alt="'+escapeHTML(s.coverAlt||'')+'">'+(credit?'<figcaption>'+credit+'</figcaption>':'')+'</figure>';
 }
@@ -971,7 +974,7 @@ if(new URLSearchParams(location.search).get('editorArticlePreview')==='1'&&windo
   const draft=e.data.article;
   if(!draft||typeof draft!=='object'||typeof draft.body!=='string'||draft.body.length>24000)return;
   const date=/^\d{4}-\d{2}-\d{2}$/.test(draft.date||'')&&!Number.isNaN(Date.parse(draft.date))?draft.date:'';
-  v.innerHTML=storyMarkup(storyFromCms({id:'draft',title:draft.title||'Untitled Article',tag:draft.tag||'News',sport:typeof draft.sport==='string'?draft.sport:'community',bodyFormat:draft.bodyFormat==='html'?'html':'text',deck:draft.deck||'',headline:draft.headline||'',body:draft.body,date,publishedTime:draft.publishedTime,tags:Array.isArray(draft.tags)?draft.tags.filter(t=>typeof t==='string'&&/^[a-z0-9-]+$/.test(t)).slice(0,12):[],link:previewLink(draft.link),action:draft.action,buttons:Array.isArray(draft.buttons)?draft.buttons.slice(0,8):[]}));
+  v.innerHTML=storyMarkup(storyFromCms({id:'draft',title:draft.title||'Untitled Article',tag:draft.tag||'News',sport:typeof draft.sport==='string'?draft.sport:'community',bodyFormat:draft.bodyFormat==='html'?'html':'text',deck:draft.deck||'',headline:draft.headline||'',body:draft.body,coverSource:draft.coverSource,coverPhoto:draft.coverPhoto,coverPortrait:draft.coverPortrait,coverFrames:draft.coverFrames,coverAlt:draft.coverAlt,coverCreditTitle:draft.coverCreditTitle,coverCreditLink:draft.coverCreditLink,photoCredits:draft.photoCredits,date,publishedTime:draft.publishedTime,tags:Array.isArray(draft.tags)?draft.tags.filter(t=>typeof t==='string'&&/^[a-z0-9-]+$/.test(t)).slice(0,12):[],link:previewLink(draft.link),action:draft.action,buttons:Array.isArray(draft.buttons)?draft.buttons.slice(0,8):[]}));
   // Keep a read-only preview in its frame rather than following story links.
   for(const a of v.querySelectorAll('a'))a.addEventListener('click',ev=>ev.preventDefault());
  });
