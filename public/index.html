@@ -182,6 +182,16 @@ body.homepage{background:#f7f7f5;color:#171717}
 .feature-art>img.basketball-court-art{opacity:.48;object-position:center;mix-blend-mode:luminosity;filter:sepia(.15)}
 .story-thumb .feature-art>img.basketball-court-art{opacity:.58}
 @media(min-width:791px){.feature-slide .feature-art>img[src$="/api/bucsweb/photo/b0fb234a143ab252964f52a59de5235e"]{width:66%;height:100%;margin-left:34%;object-position:50% 14%;mask-image:linear-gradient(to right,transparent 0%,black 18%)}}
+
+/* Distinct edit link inserted only after the server confirms an owner session. */
+.owner-edit-pencil{display:inline-flex;align-items:center;justify-content:center;width:27px;height:27px;box-sizing:border-box;vertical-align:middle;margin-inline-start:.4rem;border:1px solid #ad754b;border-radius:.28rem;background:#2a211b;color:#ffb277!important;text-decoration:none!important;font:700 1.12rem/1 Arial,sans-serif;letter-spacing:normal;text-transform:none;white-space:nowrap}
+.owner-edit-pencil:hover,.owner-edit-pencil:focus-visible{color:#18110d!important;background:#ffab70;border-color:#ffab70}
+.owner-edit-pencil:focus-visible{outline:2px solid #ffb277;outline-offset:3px}
+.owner-article-link-wrap{display:block;min-width:0}.owner-article-link-wrap>.owner-edit-pencil{display:flex;margin:.3rem 0 0 auto}
+.owner-article-link-wrap>.score-card+.owner-edit-pencil{margin:.25rem .72rem 0 auto}
+.feature-title>.owner-edit-pencil{transform:translateY(-2px)}
+.feature-art>img.football-field-art{opacity:.48;object-position:center;mix-blend-mode:luminosity;filter:sepia(.12)}
+.story-thumb .feature-art>img.football-field-art{opacity:.58}
 </style>
 </head>
 <body>
@@ -582,11 +592,11 @@ function featurePhoto(s){
  }
  return featureAssets[s.id]||'';
 }
-const featureKind=s=>/basketball/.test(s.sport)?'basketball':/wrestling/.test(s.sport)?'wrestling':/football/.test(s.sport)?'football':tagged(s,'wrestling')?'wrestling':tagged(s,'basketball')?'basketball':'community';
+const featureKind=s=>/basketball/.test(s.sport)?'basketball':/wrestling/.test(s.sport)?'wrestling':/football/.test(s.sport)?'football':tagged(s,'wrestling')?'wrestling':tagged(s,'basketball')?'basketball':tagged(s,'football')?'football':'community';
 const featureArt=s=>{
  const photo=featurePhoto(s),kind=featureKind(s),credit=photo?photoCreditFor(s,photo):null;
  const field=kind==='basketball'?'<path d="M50 45h660v330H50z M380 45v330 M50 131h144v158H50 M710 131H566v158h144 M50 78c255 0 255 264 0 264 M710 78c-255 0-255 264 0 264"/><circle cx="380" cy="210" r="62"/><circle cx="105" cy="210" r="14"/><circle cx="655" cy="210" r="14"/>':kind==='wrestling'?'<rect x="80" y="25" width="600" height="370" rx="36"/><circle cx="380" cy="210" r="175"/><circle cx="380" cy="210" r="47"/><path d="M348 207h64m-64 7h64"/ >':kind==='football'?'<path d="M45 65h670v290H45z M120 65v290 M185 65v290 M250 65v290 M315 65v290 M380 65v290 M445 65v290 M510 65v290 M575 65v290 M640 65v290"/ >':'<path d="M-40 375 500 20 M40 435 630 20 M160 445 750 30 M280 445 810 70"/ >';
- return '<div class="feature-art '+kind+'" aria-hidden="true">'+(photo?'<img src="'+escapeHTML(photo)+'" alt="" decoding="async" referrerpolicy="no-referrer">'+(credit?.title?'<span class="feature-photo-credit">Photo: '+escapeHTML(credit.title)+'</span>':''):kind==='wrestling'?'<img class="wrestling-mat-art" src="/media/tonkawa-wrestling-mat.webp" alt="" decoding="async">':kind==='basketball'?'<img class="basketball-court-art" src="/media/tonkawa-basketball-court.webp" alt="" decoding="async">':'<svg viewBox="0 0 760 420" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="4">'+field.replaceAll('/ >','/>')+'</svg><img class="art-flag" src="/bucsweb-flag.svg" alt="" decoding="async">')+'</div>';
+ return '<div class="feature-art '+kind+'" aria-hidden="true">'+(photo?'<img src="'+escapeHTML(photo)+'" alt="" decoding="async" referrerpolicy="no-referrer">'+(credit?.title?'<span class="feature-photo-credit">Photo: '+escapeHTML(credit.title)+'</span>':''):kind==='wrestling'?'<img class="wrestling-mat-art" src="/media/tonkawa-wrestling-mat.webp" alt="" decoding="async">':kind==='basketball'?'<img class="basketball-court-art" src="/media/tonkawa-basketball-court.webp" alt="" decoding="async">':kind==='football'?'<img class="football-field-art" src="/media/tonkawa-football-field.webp" alt="" decoding="async">':'<svg viewBox="0 0 760 420" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="4">'+field.replaceAll('/ >','/>')+'</svg><img class="art-flag" src="/bucsweb-flag.svg" alt="" decoding="async">')+'</div>';
 };
 function scoreboardCard([date,stage,score]){
  const result=String(score).match(/^(.+?)\s+(\d+)\s*,\s*(.+?)\s+(\d+)$/);
@@ -811,15 +821,52 @@ document.addEventListener('click',e=>{
 document.getElementById('external-continue').addEventListener('click',()=>externalDialog.close());
 
 
-let ownerCheck=null;
+let ownerCheck=null,ownerUIRevision=0;
 function checkArticleOwner(){
- if(!ownerCheck)ownerCheck=fetch('/api/bucsweb/session',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>Boolean(v?.signedIn)).catch(()=>false);
+ if(!ownerCheck)ownerCheck=fetch('/api/bucsweb/session',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>v?.signedIn===true).catch(()=>false).finally(()=>{ownerCheck=null;});
  return ownerCheck;
 }
-function wireArticleOwner(st){
- const expected=location.hash;
+function linkedStory(anchor){
+ let url;try{url=new URL(anchor.getAttribute('href'),location.href)}catch{return null}
+ if(url.origin!==location.origin||url.pathname!=='/'&&url.pathname!==location.pathname)return null;
+ const match=url.hash.match(/^#story\/([a-z0-9][a-z0-9-]{0,79})$/);
+ return match?stories.find(s=>s.id===match[1])||null:null;
+}
+function decorateArticlePencils(){
+ for(const anchor of [...v.querySelectorAll('a[href]')]){
+  if(anchor.classList.contains('owner-edit-pencil')||anchor.nextElementSibling?.classList.contains('owner-edit-pencil'))continue;
+  const story=linkedStory(anchor);if(!story)continue;
+  const pencil=document.createElement('a');
+  pencil.className='owner-edit-pencil';pencil.href='/admin?article='+encodeURIComponent(story.id);
+  pencil.title='Edit '+story.title;pencil.setAttribute('aria-label','Edit article: '+story.title);
+  const glyph=document.createElement('span');glyph.setAttribute('aria-hidden','true');glyph.textContent='✎';pencil.append(glyph);
+  // Preserve grid placement for full-card links without nesting anchors.
+  if(anchor.matches('.front-story,.score-card')){
+   const wrap=document.createElement('div');wrap.className='owner-article-link-wrap';
+   anchor.before(wrap);wrap.append(anchor,pencil);
+  }else anchor.after(pencil);
+ }
+}
+function clearArticlePencils(){
+ for(const wrap of v.querySelectorAll('.owner-article-link-wrap')){
+  const original=wrap.querySelector('a:not(.owner-edit-pencil)');if(original)wrap.replaceWith(original);else wrap.remove();
+ }
+ for(const a of v.querySelectorAll('.owner-edit-pencil'))a.remove();
+}
+function refreshArticleOwnerUI(){
+ if(document.body.classList.contains('draft-article-preview'))return;
+ const revision=++ownerUIRevision,expected=location.hash;
  void checkArticleOwner().then(signed=>{
-  if(!signed||location.hash!==expected||v.querySelector('.owner-article-actions'))return;
+  if(revision!==ownerUIRevision||location.hash!==expected)return;
+  document.getElementById('site-sign-in').textContent=signed?'Website Editor':'Sign In';
+  if(!signed){clearArticlePencils();v.querySelector('[aria-label="Owner article controls"]')?.remove();return}
+  decorateArticlePencils();
+  const match=expected.match(/^#story\/([a-z0-9][a-z0-9-]{0,79})$/);
+  const story=match&&stories.find(s=>s.id===match[1]);if(story)wireArticleOwner(story);
+ });
+}
+function wireArticleOwner(st){
+  if(v.querySelector('[aria-label="Owner article controls"]'))return;
   const bar=document.createElement('div');bar.className='owner-article-actions';bar.setAttribute('aria-label','Owner article controls');
   const edit=document.createElement('a');edit.className='btn secondary';edit.href='/admin?article='+encodeURIComponent(st.id);edit.textContent='Edit Article';bar.append(edit);
   const del=document.createElement('button');del.type='button';del.className='secondary owner-delete';del.textContent='Delete Article';
@@ -838,7 +885,6 @@ function wireArticleOwner(st){
    }catch(e){status.textContent=e.message;}finally{del.disabled=false;}
   });
   bar.append(del,status);v.prepend(bar);
- });
 }
 
 function show(move=true){
@@ -863,7 +909,7 @@ function show(move=true){
  document.body.classList.toggle('homepage',key==='home');
  stopFront();
  v.innerHTML=(Object.hasOwn(views,key)?views[key]:notFound)();
- if(key==='story'&&st)wireArticleOwner(st);
+ refreshArticleOwnerUI();
  if(v.querySelector('.front-feature'))initFront();
  document.title=(key==='sport'?(Object.hasOwn(sports,arg.split('/')[0])?sports[arg.split('/')[0]]:'Preview'):key==='story'?(st?.title||'Preview'):pageNames[key]||'Preview')+' | Tonkawa BucsWeb';
  for(const a of document.querySelectorAll('nav a')){if(a.getAttribute('href')==='#'+raw)a.setAttribute('aria-current','page');else if(!a.closest('.sport-submenu'))a.removeAttribute('aria-current');}
@@ -917,7 +963,8 @@ if(new URLSearchParams(location.search).get('editorArticlePreview')==='1'&&windo
  });
 }else{
  show(false);
- void checkArticleOwner().then(signed=>{if(signed)document.getElementById('site-sign-in').textContent='Website Editor';});
+ window.addEventListener('focus',refreshArticleOwnerUI);
+ window.addEventListener('pageshow',e=>{if(e.persisted)refreshArticleOwnerUI()});
  if(new URLSearchParams(location.search).get('articleRemoved')==='1'&&location.hash==='#news'){
   const note=document.createElement('p');note.className='owner-article-actions';note.setAttribute('role','status');
   note.textContent='Article removed from the public site. You can restore it under Recently Deleted.';
