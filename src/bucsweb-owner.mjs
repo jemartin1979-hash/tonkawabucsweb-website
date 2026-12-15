@@ -56,7 +56,18 @@ function withScheduleCorrections(data){
   out.articles=has?data.articles.map(a=>a?.id===recap.id&&(a.body==="Tonkawa won both varsity basketball games against Crescent on Monday, Dec. 14, at home. The Lady Bucs took the opener 47–35, and the Buccaneers completed the sweep with a 51–48 win.\n\nThe results move the Lady Bucs to 3–1 and the Buccaneers to 2–2 on the season.\n\n## Up Next\nBoth teams travel to Chisholm on Tuesday, Dec. 15. The Lady Bucs tip off at 6 p.m., followed by the Buccaneers at 7:30 p.m."||a.body==="Tonkawa won both varsity basketball games against Crescent on Monday, Dec. 14, at home. The Lady Bucs took the opener 47–35, and the Buccaneers completed the sweep with a 51–48 win.\n\nThe results move the Lady Bucs to 3–1 and the Buccaneers to 2–2 on the season.\n\n## How The Lady Bucs Pulled Away\nCrescent led 10–6 after the first quarter, but Tonkawa held the Lady Tigers to four points in the second and took a 19–14 lead into halftime. The Lady Bucs scored 21 in the third to stretch the lead to 40–28.\n\nCrescent cut the deficit to 40–35 in the fourth. Tonkawa scored the final seven points to close out the win.\n\n| Team | 1st | 2nd | 3rd | 4th | Final |\n| --- | --- | --- | --- | --- | --- |\n| Tonkawa | 6 | 13 | 21 | 7 | 47 |\n| Crescent | 10 | 4 | 14 | 7 | 35 |\n\n[Girls’ Box Score And Game Log On Skordle](https://skordle.com/scores/game/123372/crescent-at-tonkawa-girls-basketball-dec-14-2026)\n[Watch The Lady Bucs Replay](https://skordle.tv/watch/33100)\n\n## Up Next\nBoth teams travel to Chisholm on Tuesday, Dec. 15. The Lady Bucs tip off at 6 p.m., followed by the Buccaneers at 7:30 p.m.")?{...a,body:recap.body}:a):[recap,...data.articles];
  }
  const morrison=fallback.articles?.find(a=>a.id==='morrison-wrestling-dual-2026');
- if(morrison&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===morrison.id)&&Array.isArray(out.boysWrestling)&&out.boysWrestling.some(r=>r[0]==='2026-12-15'&&r[1]==='Morrison'))out.articles=[morrison,...out.articles];
+ const isMorrisonDual=r=>r?.[0]==='2026-12-15'&&r[1]==='Morrison'&&r[3]==='Home';
+ if(Array.isArray(out.boysWrestling)&&out.boysWrestling.some(isMorrisonDual)){
+  out.boysWrestling=out.boysWrestling.map(r=>isMorrisonDual(r)&&['1:00 p.m. CT','1:00 p.m.'].includes(r[2])?[r[0],r[1],'Final · W 41–39',r[3]]:r);
+  const scores=out.scores;
+  if(Array.isArray(scores)&&!scores.some(r=>r?.[0]==='Dec. 15, 2026'&&/wrestling/i.test(r[1])&&/morrison/i.test(r[2])))out.scores=[["Dec. 15, 2026", "Boys Wrestling · Home Dual", "Tonkawa 41, Morrison 39"],...scores];
+  if(morrison&&Array.isArray(out.articles)){
+   const articles=out.articles;
+   out.articles=articles.some(a=>a?.id===morrison.id)?articles.map(a=>a?.id===morrison.id&&a.body==="The Tonkawa Buccaneers are scheduled to host the Morrison Wildcats in a boys wrestling dual on Tuesday, Dec. 15, at Tonkawa. The dual is scheduled to begin at 1:00 p.m. Central.\n\n## Watch The Broadcast\n[Watch Morrison At Tonkawa On Skordle.TV](https://skordle.tv/watch/33565/morrison-at-tonkawa)\n\n[View The Wrestling Schedule](#sport/wrestling/schedule)"?{...a,tag:morrison.tag,title:morrison.title,deck:morrison.deck,body:morrison.body,action:morrison.action,tags:[...new Set([...(a.tags||[]),'results'])]}:a):[morrison,...articles];
+  }
+  const replay=fallback.media?.find(m=>m.id==='morrison-wrestling-replay-2026');
+  if(replay&&Array.isArray(out.media)&&!out.media.some(m=>m?.id===replay.id||m?.link===replay.link))out.media=[replay,...out.media];
+ }
  return out;
 }
 const articleTrash=doc=>Array.isArray(doc?.articleTrash)?doc.articleTrash:[];

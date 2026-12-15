@@ -3,18 +3,18 @@
     {
       "id": "morrison-wrestling-dual-2026",
       "sport": "wrestling",
-      "tag": "Wrestling • Dual Preview",
-      "title": "Buccaneers Host Morrison In Wrestling Dual",
-      "deck": "The home dual is scheduled for 1:00 p.m. Tuesday, Dec. 15. Watch the Tonkawa broadcast on Skordle.TV.",
-      "body": "The Tonkawa Buccaneers are scheduled to host the Morrison Wildcats in a boys wrestling dual on Tuesday, Dec. 15, at Tonkawa. The dual is scheduled to begin at 1:00 p.m. Central.\n\n## Watch The Broadcast\n[Watch Morrison At Tonkawa On Skordle.TV](https://skordle.tv/watch/33565/morrison-at-tonkawa)\n\n[View The Wrestling Schedule](#sport/wrestling/schedule)",
+      "tag": "Wrestling • Dual Recap",
+      "title": "Buccaneers Rally Past Morrison, 41–39",
+      "deck": "Tonkawa erased a 10-point deficit and held off the Wildcats in the final bout.",
+      "body": "Tonkawa erased a 10-point deficit to beat Morrison 41–39 in a boys wrestling dual on Tuesday, Dec. 15, at Tonkawa.\n\nThe Buccaneers trailed 27–17 after the 150-pound bout but cut the margin to four heading into 165. Tonkawa came back from a 7–0 deficit in that bout to earn six team points and take a 29–27 lead.\n\nThe Bucs led 41–33 going into heavyweight. Morrison took six points in the final bout, but Tonkawa held on for the two-point win.\n\n## How The Dual Unfolded\n\n| Scoring Checkpoint | Tonkawa | Morrison |\n| --- | --- | --- |\n| After 150 Pounds | 17 | 27 |\n| Entering 165 Pounds | 23 | 27 |\n| After 165 Pounds | 29 | 27 |\n| Entering Heavyweight | 41 | 33 |\n| Final | 41 | 39 |\n\n[View The Final Score And Scoring History On Skordle](https://skordle.com/scores/game/147892/morrison-at-tonkawa-wrestling-dec-15-2026)\n\n[View The Wrestling Schedule](#sport/wrestling/schedule)",
       "link": "https://skordle.tv/watch/33565/morrison-at-tonkawa",
-      "action": "Watch The Broadcast",
+      "action": "Watch The Replay",
       "date": "2026-12-15",
       "tags": [
         "wrestling",
         "boys-wrestling",
         "dual",
-        "broadcast"
+        "results"
       ]
     },
     {
@@ -1670,7 +1670,7 @@
     [
       "2026-12-15",
       "Morrison",
-      "1:00 p.m. CT",
+      "Final · W 41–39",
       "Home"
     ],
     [
@@ -1737,6 +1737,11 @@
     ]
   ],
   "scores": [
+    [
+      "Dec. 15, 2026",
+      "Boys Wrestling · Home Dual",
+      "Tonkawa 41, Morrison 39"
+    ],
     [
       "Dec. 14, 2026",
       "Boys Basketball · Home",
@@ -1811,6 +1816,15 @@
     }
   ],
   "media": [
+    {
+      "id": "morrison-wrestling-replay-2026",
+      "sport": "wrestling",
+      "title": "Morrison At Tonkawa Wrestling Replay",
+      "caption": "Dec. 15, 2026 · Tonkawa won the home dual 41–39.",
+      "image": "",
+      "link": "https://skordle.tv/watch/33565/morrison-at-tonkawa",
+      "alt": ""
+    },
     {
       "id": "lady-bucs-perry-garber-broadcast-2026",
       "sport": "girls-basketball",
