@@ -107,22 +107,92 @@ function supportedPhoto(file){
  return /^image\/(jpeg|png|webp)$/i.test(file.type)||(!file.type&&/\.(?:jpe?g|png|webp)$/i.test(file.name));
 }
 function photoFileDrag(e){return Array.from(e.dataTransfer?.types||[]).includes('Files')||Boolean(e.dataTransfer?.files?.length);}
+
+const cropClamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+function cropRect(w,h,ratio,zoom=1,x=.5,y=.5){
+ ratio=Number(ratio)>0?Number(ratio):w/h;zoom=cropClamp(Number(zoom)||1,1,3);
+ const width=Math.min(w,h*ratio)/zoom,height=width/ratio;
+ return {x:(w-width)*cropClamp(x,0,1),y:(h-height)*cropClamp(y,0,1),w:width,h:height};
+}
+function savedCropRect(w,h,edit){
+ if(!edit)return {x:0,y:0,w,h};
+ return cropRect(w,h,edit.ratio,edit.zoom,edit.x,edit.y);
+}
+function checkPhotoDimensions(im){
+ if(!im.naturalWidth||!im.naturalHeight||im.naturalWidth*im.naturalHeight>48000000)throw Error('The photo is too large or could not be opened. Choose a smaller copy.');
+}
+async function openCropDialog(file,prior,anchor,onApply){
+ const url=URL.createObjectURL(file);
+ const im=new Image();im.src=url;
+ try{await im.decode();checkPhotoDimensions(im);}
+ catch(err){URL.revokeObjectURL(url);throw err;}
+ if(!anchor.isConnected){URL.revokeObjectURL(url);return;}
+ const dlg=add(document.body,'dialog');dlg.className='photo-crop-dialog';dlg.setAttribute('aria-label','Photo Preview And Crop');
+ add(dlg,'h2','Photo Preview And Crop');add(dlg,'p','Drag the crop box to reposition it, or use the sliders. Nothing is published from this preview.').className='muted';
+ const state={ratio:'',zoom:1,x:.5,y:.5,...prior};
+ const controls=div(dlg,'crop-fields grid');
+ const ratios=[['','Original Shape'],['1.7777777778','Wide (16:9)'],['2.45','Homepage Card'],['1','Square'],['0.8','Portrait (4:5)']];
+ const aspect=field(controls,'crop-ratio','Crop Shape',String(state.ratio), 'select',ratios);
+ const zoom=field(controls,'crop-zoom','Zoom',state.zoom,'range');zoom.min=1;zoom.max=3;zoom.step=.05;
+ const x=field(controls,'crop-x','Move Left Or Right',state.x,'range'),y=field(controls,'crop-y','Move Up Or Down',state.y,'range');
+ for(const el of [x,y]){el.min=0;el.max=1;el.step=.01;}
+ const cv=add(dlg,'canvas');cv.className='crop-canvas';cv.setAttribute('aria-label','Crop Preview');
+ const scale=Math.min(860/im.naturalWidth,490/im.naturalHeight,1);
+ cv.width=Math.max(1,Math.round(im.naturalWidth*scale));cv.height=Math.max(1,Math.round(im.naturalHeight*scale));
+ const ctx=cv.getContext('2d');let dragging=null;
+ const rect=()=>savedCropRect(im.naturalWidth,im.naturalHeight,state);
+ function paint(){
+  const r=rect(),sx=cv.width/im.naturalWidth,sy=cv.height/im.naturalHeight,bx=r.x*sx,by=r.y*sy,bw=r.w*sx,bh=r.h*sy;
+  ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0,cv.width,cv.height);
+  ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,0,cv.width,by);ctx.fillRect(0,by+bh,cv.width,cv.height-(by+bh));ctx.fillRect(0,by,bx,bh);ctx.fillRect(bx+bw,by,cv.width-(bx+bw),bh);
+  ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(bx+1,by+1,Math.max(0,bw-2),Math.max(0,bh-2));
+  ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1;ctx.beginPath();
+  for(const f of [1/3,2/3]){ctx.moveTo(bx+bw*f,by);ctx.lineTo(bx+bw*f,by+bh);ctx.moveTo(bx,by+bh*f);ctx.lineTo(bx+bw,by+bh*f);}
+  ctx.stroke();
+  x.disabled=r.w>im.naturalWidth-.5;y.disabled=r.h>im.naturalHeight-.5;
+ }
+ function inputs(){state.ratio=aspect.value;state.zoom=Number(zoom.value);state.x=Number(x.value);state.y=Number(y.value);paint();}
+ for(const el of [aspect,zoom,x,y])el.addEventListener('input',inputs);
+ cv.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;
+  const r=rect(),c=cv.getBoundingClientRect();
+  dragging={id:e.pointerId,cx:e.clientX,cy:e.clientY,x:state.x,y:state.y,maxX:im.naturalWidth-r.w,maxY:im.naturalHeight-r.h,scaleX:im.naturalWidth/c.width,scaleY:im.naturalHeight/c.height};
+  cv.setPointerCapture(e.pointerId);
+ });
+ cv.addEventListener('pointermove',e=>{
+  if(dragging?.id!==e.pointerId)return;const d=dragging;
+  if(d.maxX>0.5)state.x=cropClamp(d.x+(e.clientX-d.cx)*d.scaleX/d.maxX,0,1);
+  if(d.maxY>0.5)state.y=cropClamp(d.y+(e.clientY-d.cy)*d.scaleY/d.maxY,0,1);
+  x.value=state.x;y.value=state.y;paint();
+ });
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(event,()=>{dragging=null;});
+ const actions=div(dlg,'toolbar');
+ button(actions,'Reset',()=>{Object.assign(state,{ratio:'',zoom:1,x:.5,y:.5});aspect.value='';zoom.value=1;x.value=.5;y.value=.5;paint();});
+ button(actions,'Cancel',()=>dlg.close());
+ button(actions,'Apply Crop',()=>{const r=rect();onApply(r.w>im.naturalWidth-.5&&r.h>im.naturalHeight-.5?null:{...state});dlg.close();},'');
+ dlg.addEventListener('close',()=>{URL.revokeObjectURL(url);dlg.remove();if(anchor.isConnected)anchor.focus();},{once:true});
+ paint();dlg.showModal();
+}
+
 function photoChooser(node,key,label,{multiple=false}={}){
- const wrap=add(node,'label');wrap.className='photo-drop';const title=add(wrap,'strong',label);title.className='photo-drop-title';
+ const group=div(node,'photo-file-group');
+ const wrap=add(group,'label');wrap.className='photo-drop';const title=add(wrap,'strong',label);title.className='photo-drop-title';
  const help=add(wrap,'span',multiple?'Drop photos here or click to browse':'Drop a photo here or click to browse');help.className='photo-drop-help';
  const selection=add(wrap,'span','No photo selected');selection.className='photo-drop-selection';selection.setAttribute('aria-live','polite');
  const input=add(wrap,'input');input.type='file';input.name=key;input.accept='image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp';input.multiple=multiple;
- input.setAttribute('aria-label',label);let queue=[];let depth=0;
+ input.setAttribute('aria-label',label);let queue=[];let depth=0;const crops=new Map();
+ const preview=button(group,'Preview & Crop',async()=>{const file=queue[0];if(!file)return;preview.disabled=true;try{await openCropDialog(file,crops.get(file),preview,edit=>{if(edit)crops.set(file,edit);else crops.delete(file);render();});}catch{status('This image could not be opened for cropping.',true);}finally{preview.disabled=!queue.length;}},'secondary photo-crop-open');
  function render(){
   wrap.classList.toggle('has-photo',Boolean(queue.length));
-  selection.textContent=queue.length?queue[0].name+(queue.length>1?' · '+(queue.length-1)+' more queued':''):'No photo selected';
+  selection.textContent=queue.length?queue[0].name+(crops.has(queue[0])?' · Crop applied':'')+(queue.length>1?' · '+(queue.length-1)+' more queued':''):'No photo selected';
+  preview.disabled=!queue.length;
  }
  function choose(files){
   if(input.disabled||!files?.length)return;
   const list=Array.from(files);
   if(list.length>(multiple?10:1)){status(multiple?'Choose up to 10 photos at once.':'Choose one cover photo.',true);return;}
   if(list.some(file=>!supportedPhoto(file))){status('Use JPG, PNG, or WebP photos under 15 MB each.',true);return;}
-  queue=list;render();
+  crops.clear();queue=list;render();
   status(multiple&&queue.length>1?'Photos selected. Add a description and attach each photo in turn.':'Photo selected. Add a description before saving it.');
  }
  input.addEventListener('change',()=>{choose(input.files);input.value='';});
@@ -133,22 +203,22 @@ function photoChooser(node,key,label,{multiple=false}={}){
   if(!photoFileDrag(e))return;
   e.preventDefault();e.stopPropagation();depth=0;wrap.classList.remove('is-over');choose(e.dataTransfer.files);
  });
- return {first:()=>queue[0],remaining:()=>queue.length,advance:()=>{queue.shift();render();}};
+ render();return {first:()=>queue[0],crop:()=>crops.get(queue[0]),cropExisting:(file,anchor)=>openCropDialog(file,null,anchor,edit=>{if(!edit)return;choose([file]);crops.set(file,edit);render();status('Crop ready. Set Cover Photo applies it to this edit.');}),remaining:()=>queue.length,advance:()=>{crops.delete(queue.shift());render();}};
 }
 // A file dropped just outside the target must not replace the editor tab.
 for(const event of ['dragover','drop'])document.addEventListener(event,e=>{if(photoFileDrag(e))e.preventDefault();});
 
-async function makeJPEG(file){
+async function makeJPEG(file,edit){
  if(!supportedPhoto(file))throw Error('Choose a JPG, PNG, or WebP photo under 15 MB.');
  const url=URL.createObjectURL(file);
  try{
   const im=new Image();im.src=url;await im.decode();
-  if(!im.naturalWidth||!im.naturalHeight||im.naturalWidth*im.naturalHeight>48000000)throw Error('The photo is too large. Choose a smaller copy.');
+  checkPhotoDimensions(im);const r=savedCropRect(im.naturalWidth,im.naturalHeight,edit);
   const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');
   for(const max of [1600,1240,900]){
-   const ratio=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));
-   canvas.width=Math.max(1,Math.round(im.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(im.naturalHeight*ratio));
-   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(im,0,0,canvas.width,canvas.height);
+   const ratio=Math.min(1,max/Math.max(r.w,r.h));
+   canvas.width=Math.max(1,Math.round(r.w*ratio));canvas.height=Math.max(1,Math.round(r.h*ratio));
+   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(im,r.x,r.y,r.w,r.h,0,0,canvas.width,canvas.height);
    for(const quality of [.84,.71,.56]){
     const data=canvas.toDataURL('image/jpeg',quality).split(',')[1];
     if(data&&data.length<=600000)return data;
@@ -295,7 +365,7 @@ function coverTools(shell,row){
   holder.replaceChildren();
   if(/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(row.coverPhoto||'')){const im=add(holder,'img');im.src=row.coverPhoto;im.alt=row.coverAlt||'Article cover';}
   else add(holder,'p','No custom cover selected.').className='muted';
-  remove.disabled=!row.coverPhoto;
+  remove.disabled=cropExisting.disabled=!row.coverPhoto;
  };
  const apply=button(controls,'Set Cover Photo',async()=>{
   const a=alt.value.trim();if(!file.first()||!a){status('Choose a cover photo and enter an image description.',true);return;}
@@ -303,12 +373,19 @@ function coverTools(shell,row){
   for(const el of fields)el.disabled=true;
   status('Preparing the cover photo…');
   try{
-   const jpeg=await makeJPEG(file.first()), result=await api('upload-photo',{jpeg});
+   const jpeg=await makeJPEG(file.first(),file.crop()), result=await api('upload-photo',{jpeg});
    if(!/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(result.url||''))throw Error('The upload did not return a cover photo.');
    row.coverPhoto=result.url;row.coverAlt=a;file.advance();markDirty();status('Cover photo set in this edit. Choose Publish Changes to update the homepage.');
   }catch(err){status(err.message,true)}finally{for(const el of fields)el.disabled=false;document.getElementById('publish').disabled=!dirty;update();}
  });
  const live=button(controls,'Publish Changes',publish,'');live.classList.add('publish-local');live.disabled=!dirty;
+ const cropExisting=button(controls,'Crop Current Cover',async()=>{
+  if(!/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(row.coverPhoto||''))return;
+  cropExisting.disabled=true;
+  try{const r=await fetch(row.coverPhoto,{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Error();const blob=await r.blob();if(!/^image\/jpeg(?:;|$)/i.test(blob.type))throw Error();await file.cropExisting(new File([blob],'current-cover.jpg',{type:'image/jpeg'}),cropExisting);}
+  catch{status('The current cover could not be opened for cropping.',true);}
+  finally{cropExisting.disabled=!row.coverPhoto;}
+ });
  const remove=button(controls,'Remove Cover Photo',()=>{delete row.coverPhoto;delete row.coverAlt;alt.value='';markDirty();update();status('Cover photo removed from this edit. Publish Changes to go live.');});
  alt.oninput=()=>{if(row.coverPhoto){row.coverAlt=alt.value.trim();markDirty();}};
  update();
@@ -326,7 +403,7 @@ function articleTools(shell,row,body){
   for(const el of fields)el.disabled=true;
   status('Preparing the photo…');
   try{
-   const jpeg=await makeJPEG(upload.first()), result=await api('upload-photo',{jpeg});
+   const jpeg=await makeJPEG(upload.first(),upload.crop()), result=await api('upload-photo',{jpeg});
    if(!/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(result.url||''))throw Error('The upload did not return a photo.');
    const cursor=body.selectionStart??body.value.length;
    const end=body.value.indexOf('\n',cursor), index=end<0?body.value.length:end;
