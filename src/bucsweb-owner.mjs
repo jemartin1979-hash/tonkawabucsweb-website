@@ -54,6 +54,8 @@ function withScheduleCorrections(data){
   const has=data.articles.some(a=>a?.id===recap.id);
   out.articles=has?data.articles.map(a=>a?.id===recap.id&&a.body==="Tonkawa won both varsity basketball games against Crescent on Monday, Dec. 14, at home. The Lady Bucs took the opener 47–35, and the Buccaneers completed the sweep with a 51–48 win.\n\nThe results move the Lady Bucs to 3–1 and the Buccaneers to 2–2 on the season.\n\n## Up Next\nBoth teams travel to Chisholm on Tuesday, Dec. 15. The Lady Bucs tip off at 6 p.m., followed by the Buccaneers at 7:30 p.m."?{...a,body:recap.body}:a):[recap,...data.articles];
  }
+ const morrison=fallback.articles?.find(a=>a.id==='morrison-wrestling-dual-2026');
+ if(morrison&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===morrison.id)&&Array.isArray(out.boysWrestling)&&out.boysWrestling.some(r=>r[0]==='2026-12-15'&&r[1]==='Morrison'))out.articles=[morrison,...out.articles];
  return out;
 }
 const articleTrash=doc=>Array.isArray(doc?.articleTrash)?doc.articleTrash:[];

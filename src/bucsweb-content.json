@@ -1,6 +1,23 @@
 {
   "articles": [
     {
+      "id": "morrison-wrestling-dual-2026",
+      "sport": "wrestling",
+      "tag": "Wrestling • Dual Preview",
+      "title": "Buccaneers Host Morrison In Wrestling Dual",
+      "deck": "The home dual is scheduled for 1:00 p.m. Tuesday, Dec. 15. Watch the Tonkawa broadcast on Skordle.TV.",
+      "body": "The Tonkawa Buccaneers are scheduled to host the Morrison Wildcats in a boys wrestling dual on Tuesday, Dec. 15, at Tonkawa. The dual is scheduled to begin at 1:00 p.m. Central.\n\n## Watch The Broadcast\n[Watch Morrison At Tonkawa On Skordle.TV](https://skordle.tv/watch/33565/morrison-at-tonkawa)\n\n[View The Wrestling Schedule](#sport/wrestling/schedule).",
+      "link": "https://skordle.tv/watch/33565/morrison-at-tonkawa",
+      "action": "Watch The Broadcast",
+      "date": "2026-12-15",
+      "tags": [
+        "wrestling",
+        "boys-wrestling",
+        "dual",
+        "broadcast"
+      ]
+    },
+    {
       "id": "crescent-basketball-sweep-2026",
       "sport": "basketball",
       "tag": "Basketball • Game Recap",
