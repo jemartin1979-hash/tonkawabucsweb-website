@@ -48,7 +48,10 @@ function withScheduleCorrections(data){
   if(missing.length)out.scores=[...missing.map(e=>['Dec. 14, 2026',e.group+' · Home',e.score]),...data.scores];
  }
  const recap=fallback.articles?.find(a=>a.id==='crescent-basketball-sweep-2026');
- if(verified.size===2&&recap&&Array.isArray(data.articles)&&!data.articles.some(a=>a?.id===recap.id))out.articles=[recap,...data.articles];
+ if(verified.size===2&&recap&&Array.isArray(data.articles)){
+  const has=data.articles.some(a=>a?.id===recap.id);
+  out.articles=has?data.articles.map(a=>a?.id===recap.id&&a.body==="Tonkawa won both varsity basketball games against Crescent on Monday, Dec. 14, at home. The Lady Bucs took the opener 47–35, and the Buccaneers completed the sweep with a 51–48 win.\n\nThe results move the Lady Bucs to 3–1 and the Buccaneers to 2–2 on the season.\n\n## Up Next\nBoth teams travel to Chisholm on Tuesday, Dec. 15. The Lady Bucs tip off at 6 p.m., followed by the Buccaneers at 7:30 p.m."?{...a,body:recap.body}:a):[recap,...data.articles];
+ }
  return out;
 }
 const contentJs=data=>new Response('globalThis.BUCS_DATA='+JSON.stringify(data).replaceAll('<','\\u003c').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029')+';',{headers:{...security,'Content-Type':'application/javascript; charset=utf-8','Cross-Origin-Resource-Policy':'same-origin'}});
