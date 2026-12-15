@@ -16,8 +16,7 @@ const localDate=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',
 const slug=()=>crypto.randomUUID().slice(0,12);
 let doc=null,owner=null,section='articles',sel=-1,dirty=false,liveIds=new Set();
 const initialRoute=new URLSearchParams(location.search);
-let publishedBodies=new Map();
-const updateLiveIds=()=>{liveIds=new Set(doc.data.articles.map(a=>a.id));publishedBodies=new Map(doc.data.articles.map(a=>[a.id,{format:a.bodyFormat,body:a.body}]));};
+const updateLiveIds=()=>{liveIds=new Set(doc.data.articles.map(a=>a.id));};
 const cleanToken=location.hash.slice(1);if(cleanToken)history.replaceState(null,'',location.pathname+location.search);
 const tabs={
  articles:['Articles',[['title','Headline'],['date','Article Date','date'],['publishedTime','Publication Time (Central, Optional)','time'],['sport','Sport Or Category','category'],['tag','Display Category'],['tags','Tags (Comma-Separated)'],['deck','Short Summary','textarea'],['headline','Optional Inside Headline'],['body','Article Body','textarea'],['link','Optional Button Link'],['action','Button Label'],['id','Article Link ID']]],
@@ -96,32 +95,8 @@ function backup(){
  const a=document.createElement('a');const url=URL.createObjectURL(new Blob([JSON.stringify(doc.data,null,2)],{type:'application/json'}));a.href=url;a.download='bucsweb-content-backup-'+localDate()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-function imagesWithoutDescription(body,format){
- const missing=new Map(),count=url=>missing.set(url,(missing.get(url)||0)+1);
- if(format==='html'){
-  const template=document.createElement('template');template.innerHTML=String(body||'');
-  for(const img of template.content.querySelectorAll('img[src]')){
-   const url=articleHtmlUrl(img.getAttribute('src'),true);
-   if(url&&!img.getAttribute('alt')?.trim())count(url);
-  }
- }else for(const match of String(body||'').matchAll(/^!\[([^\]\n]*)\]\(([^\s"'<>]+)\)(?:[ \t]+.*)?$/gm)){
-  const url=articleHtmlUrl(match[2],true);if(url&&!match[1].trim())count(url);
- }
- return missing;
-}
-function validateEditedImageDescriptions(articles){
- for(const a of articles){
-  const before=publishedBodies.get(a.id);
-  if(before?.body===a.body&&before?.format===a.bodyFormat)continue;
-  const prior=imagesWithoutDescription(before?.body,before?.format);
-  for(const [url,total] of imagesWithoutDescription(a.body,a.bodyFormat))if(total>(prior.get(url)||0))return 'Add an image description (alt text) for every new photo in “'+(a.title||'Untitled Article')+'”.';
- }
- return '';
-}
 async function publish(){
  const article=section==='articles'?doc.data.articles[sel]:null;
- const invalidPhotos=validateEditedImageDescriptions(doc.data.articles);
- if(invalidPhotos){status(invalidPhotos,true);return;}
  let disabled=[];
  try{const b=document.getElementById('publish');disabled=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);for(const el of disabled)el.disabled=true;b.disabled=true;const next=await api('save',doc);doc=next;updateLiveIds();dirty=false;render();status('Published to the live website.');if(article){msg.append(nl());const a=add(msg,'a','View Published Article');a.href='/#story/'+encodeURIComponent(article.id);a.target='_blank';a.rel='noopener';}}catch(e){status(e.message,true);for(const el of disabled)el.disabled=false;const b=document.getElementById('publish');if(b)b.disabled=!dirty}
 }
@@ -237,7 +212,7 @@ function photoChooser(node,key,label,{multiple=false}={}){
   if(list.length>(multiple?10:1)){status(multiple?'Choose up to 10 photos at once.':'Choose one cover photo.',true);return;}
   if(list.some(file=>!supportedPhoto(file))){status('Use JPG, PNG, or WebP photos under 15 MB each.',true);return;}
   crops.clear();queue=list;render();
-  status(multiple&&queue.length>1?'Photos selected. Add a description and attach each photo in turn.':'Photo selected. Add a description before saving it.');
+  status(multiple&&queue.length>1?'Photos selected. Attach each photo in turn.':'Photo selected.');
  }
  input.addEventListener('change',()=>{choose(input.files);input.value='';});
  wrap.addEventListener('dragenter',e=>{if(!photoFileDrag(e))return;e.preventDefault();if(input.disabled)return;depth++;wrap.classList.add('is-over');});
@@ -369,7 +344,7 @@ function htmlControls(node,row,body){
  toggleToolbar('Bold',()=>command('bold'));toggleToolbar('Italic',()=>command('italic'));toggleToolbar('Heading',()=>command('formatBlock','h2'));
  toggleToolbar('Paragraph',()=>command('formatBlock','p'));toggleToolbar('Bullets',()=>command('insertUnorderedList'));toggleToolbar('Numbered List',()=>command('insertOrderedList'));
  toggleToolbar('Link',()=>{remember();const raw=window.prompt('Link address (HTTPS or site link)');if(raw===null)return;const safe=articleHtmlUrl(raw);if(!safe){status('Enter a valid HTTPS link or site anchor.',true);return;}if(savedRange&&!savedRange.collapsed)command('createLink',safe);else visualInsert('<a href="'+htmlText(safe)+'">'+htmlText(window.prompt('Link text',safe)||safe)+'</a>');});
- toggleToolbar('Image URL',()=>{remember();const raw=window.prompt('Image address (HTTPS)');if(raw===null)return;const safe=articleHtmlUrl(raw,true);if(!safe){status('Enter a valid HTTPS image address, or use Attach Photo below.',true);return;}const alt=window.prompt('Describe the image (required)');if(alt===null)return;if(!alt.trim()){status('Image description is required.',true);return;}visualInsert('<figure><img src="'+htmlText(safe)+'" alt="'+htmlText(alt)+'"></figure>');});
+ toggleToolbar('Image URL',()=>{remember();const raw=window.prompt('Image address (HTTPS)');if(raw===null)return;const safe=articleHtmlUrl(raw,true);if(!safe){status('Enter a valid HTTPS image address, or use Attach Photo below.',true);return;}const alt=window.prompt('Image description (optional)');if(alt===null)return;visualInsert('<figure><img src="'+htmlText(safe)+'" alt="'+htmlText(alt)+'"></figure>');});
  for(const ev of ['keyup','mouseup','input','focusout'])visual.addEventListener(ev,remember);
  visual.addEventListener('input',sync);
  visual.addEventListener('paste',e=>{e.preventDefault();remember();const clip=e.clipboardData;if(!clip)return;const raw=clip.getData('text/html');if(raw)visualInsert(raw);else {restoreCaret();document.execCommand('insertText',false,clip.getData('text/plain'));remember();sync();}});
@@ -399,21 +374,12 @@ function htmlControls(node,row,body){
  refresh();
 }
 
-function requireDescription(input){
- input.required=true;input.addEventListener('input',()=>input.setCustomValidity(''));
-}
-function checkDescription(input){
- if(input.value.trim()){input.setCustomValidity('');return true;}
- input.setCustomValidity('Enter an image description before adding this photo.');
- input.reportValidity();input.focus();status('Image description is required.',true);return false;
-}
-
 function coverTools(shell,row){
  const area=div(shell,'article-tools');
  add(area,'h3','Cover Photo');
  add(area,'p','This picture replaces the generic image on the homepage story slider and story card. It does not change the photos in the article.').className='muted';
  const holder=div(area,'cover-preview'),g=div(area,'grid'),file=photoChooser(g,'cover-file','Choose A Cover Photo');
- const alt=field(g,'cover-description','Image Description (Required)',row.coverAlt||'');alt.maxLength=180;requireDescription(alt);
+ const alt=field(g,'cover-description','Image Description (Optional)',row.coverAlt||'');alt.maxLength=180;
  const controls=div(area,'toolbar');
  const update=()=>{
   holder.replaceChildren();
@@ -423,7 +389,7 @@ function coverTools(shell,row){
  };
  const apply=button(controls,'Set Cover Photo',async()=>{
   if(!file.first()){status('Choose a cover photo first.',true);return;}
-  if(!checkDescription(alt))return;const a=alt.value.trim();
+  const a=alt.value.trim();
   const fields=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);
   for(const el of fields)el.disabled=true;
   status('Preparing the cover photo…');
@@ -447,14 +413,13 @@ function coverTools(shell,row){
 }
 function articleTools(shell,row,body){
  const area=div(shell,'article-tools');add(area,'h3','Story Photos And Preview');
- add(area,'p','Place the cursor where the photo should go. Add a short image description and an optional caption. Photos stay private until you publish the article.').className='muted';
- const g=div(area,'grid'),upload=photoChooser(g,'story-photo','Choose Story Photos',{multiple:true}),alt=field(g,'photo-alt','Image Description (Required)'),cap=field(g,'photo-caption','Caption (Optional)');requireDescription(alt);
+ add(area,'p','Place the cursor where the photo should go. You can add a short image description or caption. Photos stay private until you publish the article.').className='muted';
+ const g=div(area,'grid'),upload=photoChooser(g,'story-photo','Choose Story Photos',{multiple:true}),alt=field(g,'photo-alt','Image Description (Optional)'),cap=field(g,'photo-caption','Caption (Optional)');
  alt.maxLength=180;cap.maxLength=220;
  const controls=div(area,'toolbar');
  const attach=button(controls,'Attach Photo',async()=>{
   const a=alt.value.replace(/[\[\]\r\n]/g,' ').trim(),caption=cap.value.trim().replace(/[\r\n]/g,' ');
   if(!body||!upload.first()){status('Choose a story photo first.',true);return;}
-  if(!checkDescription(alt)||!a){status('Image description is required.',true);alt.focus();return;}
   const fields=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);
   for(const el of fields)el.disabled=true;
   status('Preparing the photo…');
@@ -469,7 +434,7 @@ function articleTools(shell,row,body){
     body.value=[before,insert,after].filter(Boolean).join('\n\n');body.dispatchEvent(new Event('input'));
    }
    upload.advance();alt.value='';cap.value='';
-   closePreview();status(upload.remaining()?'Photo attached. Add a description for the next selected photo.':'Photo attached. Preview it, then publish when ready.');
+   closePreview();status(upload.remaining()?'Photo attached. The next selected photo is ready.':'Photo attached. Preview it, then publish when ready.');
   }catch(err){status(err.message,true)}finally{for(const el of fields)el.disabled=false;document.getElementById('publish').disabled=!dirty;if(upload.remaining())alt.focus();}
  });
  let frame=null;

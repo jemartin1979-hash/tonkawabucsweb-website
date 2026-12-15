@@ -105,7 +105,7 @@ function validate(data){
    if(sheet==='articles'&&row.publishedTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.publishedTime))return prefix+'Enter a valid publication time.';
    if(sheet==='articles'&&row.buttons!==undefined&&(!Array.isArray(row.buttons)||row.buttons.length>8||row.buttons.some(a=>!a||Array.isArray(a)||typeof a!=='object'||Object.keys(a).some(k=>k!=='label'&&k!=='link')||typeof a.label!=='string'||!a.label.trim()||a.label.length>110||typeof a.link!=='string'||!a.link.trim()||!allowedLink(a.link))))return prefix+'Add a label and a valid HTTPS link or site anchor to each button (up to eight).';
    if(sheet==='articles'&&row.bodyFormat&&!['text','html'].includes(row.bodyFormat))return prefix+'Choose Text or HTML Source.';
-   if(sheet==='articles'&&row.coverPhoto&&(!coverId(row.coverPhoto)||typeof row.coverAlt!=='string'||!row.coverAlt.trim()||row.coverAlt.length>180))return prefix+'Choose a cover photo and enter its image description.';
+   if(sheet==='articles'&&row.coverPhoto&&(!coverId(row.coverPhoto)||(row.coverAlt!=null&&(typeof row.coverAlt!=='string'||row.coverAlt.length>180))))return prefix+'Choose a valid cover photo. An image description is optional, up to 180 characters.';
    if(sheet==='articles'&&!validDate(row.date))return prefix+'Enter the article date.';
    if(sheet==='games'&&(!validDate(row.date)||!sportIds.has(row.sport)||row.ts&&!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2})?$/.test(row.ts)))return prefix+'Choose a valid date and sport.';
    if(fields[0]==='0'&&sheet!=='scores'&&!validDate(row[0]))return prefix+'Invalid date.';
