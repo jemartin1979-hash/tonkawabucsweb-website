@@ -488,7 +488,7 @@
       "sport": "girls-basketball",
       "date": "2026-12-14",
       "label": "Mon, Dec 14",
-      "time": "6:00 p.m. CT",
+      "time": "Final · W 47–35",
       "ts": "2026-12-14",
       "title": "Crescent",
       "place": "Home",
@@ -1697,6 +1697,11 @@
     ]
   ],
   "scores": [
+    [
+      "Dec. 14, 2026",
+      "Girls Basketball · Home",
+      "Tonkawa 47, Crescent 35"
+    ],
     [
       "Dec. 12, 2026",
       "Girls Basketball · Garber Invitational",

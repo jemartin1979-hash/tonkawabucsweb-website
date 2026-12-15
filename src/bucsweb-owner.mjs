@@ -24,11 +24,20 @@ const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@
 const noWrite=['GET','HEAD'];
 let fallback={};
 try { fallback=seed; } catch {}
-// December 15: correct the stale home listing without replacing other editor fields.
-function withVenueCorrection(data){
+// Reconcile verified fixtures on older owner snapshots without replacing unrelated edits.
+function withScheduleCorrections(data){
  if(!Array.isArray(data.games))return data;
- const games=data.games.map(g=>g?.id==='girls-basketball-2026-12-15-12'&&g.sport==='girls-basketball'&&g.date==='2026-12-15'&&g.title==='Chisholm'&&g.place==='Home'?{...g,title:'Tonkawa At Chisholm',place:'Away'}:g);
- return {...data,games};
+ let confirmedCrescent=false;
+ const games=data.games.map(g=>{
+  if(g?.id==='girls-basketball-2026-12-15-12'&&g.sport==='girls-basketball'&&g.date==='2026-12-15'&&g.title==='Chisholm'&&g.place==='Home')return {...g,title:'Tonkawa At Chisholm',place:'Away'};
+  if(g?.id!=='girls-basketball-2026-12-14-10'||g.sport!=='girls-basketball'||g.date!=='2026-12-14'||g.title!=='Crescent'||g.place!=='Home')return g;
+  if(g.time!=='6:00 p.m. CT'&&g.time!=='Final · W 47–35')return g;
+  confirmedCrescent=true;
+  return g.time==='Final · W 47–35'?g:{...g,time:'Final · W 47–35'};
+ });
+ const scores=data.scores;
+ if(!confirmedCrescent||!Array.isArray(scores)||scores.some(r=>r?.[0]==='Dec. 14, 2026'&&/girls basketball/i.test(r[1]||'')&&/crescent/i.test(r[2]||'')))return {...data,games};
+ return {...data,games,scores:[["Dec. 14, 2026","Girls Basketball · Home","Tonkawa 47, Crescent 35"],...scores]};
 }
 const contentJs=data=>new Response('globalThis.BUCS_DATA='+JSON.stringify(data).replaceAll('<','\\u003c').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029')+';',{headers:{...security,'Content-Type':'application/javascript; charset=utf-8','Cross-Origin-Resource-Policy':'same-origin'}});
 const slug=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9-]{0,79}$/.test(v)&&!['constructor','prototype','__proto__'].includes(v);
@@ -98,14 +107,14 @@ export class BucsWebEditor {
  constructor(ctx){this.ctx=ctx;this.db=ctx.storage}
  async fetch(req){
   const now=Date.now(),url=new URL(req.url),action=url.pathname.slice(ROUTES.length);
-  if(req.method==='GET'&&action==='content.js')return contentJs(withVenueCorrection({...fallback,...(await this.db.get('site'))?.data}));
+  if(req.method==='GET'&&action==='content.js')return contentJs(withScheduleCorrections({...fallback,...(await this.db.get('site'))?.data}));
   const account=await this.db.get('owner');
   const sessionId=(req.headers.get('Cookie')??'').match(/(?:^|;\s*)__Host-bucsweb=([a-f0-9]{64})(?:;|$)/)?.[1];
   const sessionKey=sessionId?'session:'+await digest(sessionId):'';
   const session=sessionKey?await this.db.get(sessionKey):null;
   const signed=account&&session?.expiry>now&&session.epoch===account.epoch;
   if(req.method==='GET'&&action==='session')return json({signedIn:!!signed,setup:!account,...(signed?{username:OWNER,email:account.email}:{})});
-  if(req.method==='GET'&&action==='site'&&signed){const doc=await this.db.get('site');return json(doc?{...doc,data:withVenueCorrection({...fallback,...doc.data})}:{version:0,data:fallback});}
+  if(req.method==='GET'&&action==='site'&&signed){const doc=await this.db.get('site');return json(doc?{...doc,data:withScheduleCorrections({...fallback,...doc.data})}:{version:0,data:fallback});}
   if(req.method!=='POST')return fail(signed?'Not found.':'Please sign in.',signed?404:401);
   const limit=action==='save'?maxSize+10000:8000;
   if(!req.body||Number(req.headers.get('Content-Length')??0)>limit)return fail('Request too large.',413);
