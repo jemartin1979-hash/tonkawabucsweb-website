@@ -27,17 +27,26 @@ try { fallback=seed; } catch {}
 // Reconcile verified fixtures on older owner snapshots without replacing unrelated edits.
 function withScheduleCorrections(data){
  if(!Array.isArray(data.games))return data;
- let confirmedCrescent=false;
+ const crescent=new Map([
+  ['girls-basketball-2026-12-14-10',{sport:'girls-basketball',tip:'6:00 p.m. CT',final:'Final · W 47–35',group:'Girls Basketball',score:'Tonkawa 47, Crescent 35'}],
+  ['boys-basketball-2026-12-14-11',{sport:'boys-basketball',tip:'7:30 p.m. CT',final:'Final · W 51–48',group:'Boys Basketball',score:'Tonkawa 51, Crescent 48'}]
+ ]);
+ const verified=new Set();
  const games=data.games.map(g=>{
   if(g?.id==='girls-basketball-2026-12-15-12'&&g.sport==='girls-basketball'&&g.date==='2026-12-15'&&g.title==='Chisholm'&&g.place==='Home')return {...g,title:'Tonkawa At Chisholm',place:'Away'};
-  if(g?.id!=='girls-basketball-2026-12-14-10'||g.sport!=='girls-basketball'||g.date!=='2026-12-14'||g.title!=='Crescent'||g.place!=='Home')return g;
-  if(g.time!=='6:00 p.m. CT'&&g.time!=='Final · W 47–35')return g;
-  confirmedCrescent=true;
-  return g.time==='Final · W 47–35'?g:{...g,time:'Final · W 47–35'};
+  const entry=crescent.get(g?.id);
+  if(!entry||g.sport!==entry.sport||g.date!=='2026-12-14'||g.title!=='Crescent'||g.place!=='Home'||(g.time!==entry.tip&&g.time!==entry.final))return g;
+  verified.add(entry);
+  return g.time===entry.final?g:{...g,time:entry.final};
  });
- const scores=data.scores;
- if(!confirmedCrescent||!Array.isArray(scores)||scores.some(r=>r?.[0]==='Dec. 14, 2026'&&/girls basketball/i.test(r[1]||'')&&/crescent/i.test(r[2]||'')))return {...data,games};
- return {...data,games,scores:[["Dec. 14, 2026","Girls Basketball · Home","Tonkawa 47, Crescent 35"],...scores]};
+ const out={...data,games};
+ if(Array.isArray(data.scores)){
+  const missing=[...verified].reverse().filter(e=>!data.scores.some(r=>r?.[0]==='Dec. 14, 2026'&&String(r[1]).toLowerCase().includes(e.group.toLowerCase())&&/crescent/i.test(r[2]||'')));
+  if(missing.length)out.scores=[...missing.map(e=>['Dec. 14, 2026',e.group+' · Home',e.score]),...data.scores];
+ }
+ const recap=fallback.articles?.find(a=>a.id==='crescent-basketball-sweep-2026');
+ if(verified.size===2&&recap&&Array.isArray(data.articles)&&!data.articles.some(a=>a?.id===recap.id))out.articles=[recap,...data.articles];
+ return out;
 }
 const contentJs=data=>new Response('globalThis.BUCS_DATA='+JSON.stringify(data).replaceAll('<','\\u003c').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029')+';',{headers:{...security,'Content-Type':'application/javascript; charset=utf-8','Cross-Origin-Resource-Policy':'same-origin'}});
 const slug=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9-]{0,79}$/.test(v)&&!['constructor','prototype','__proto__'].includes(v);

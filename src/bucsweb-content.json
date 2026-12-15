@@ -1,6 +1,25 @@
 {
   "articles": [
     {
+      "id": "crescent-basketball-sweep-2026",
+      "sport": "basketball",
+      "tag": "Basketball • Game Recap",
+      "title": "Tonkawa Sweeps Crescent In Home Doubleheader",
+      "deck": "The Lady Bucs won 47–35, and the Buccaneers followed with a 51–48 victory.",
+      "headline": null,
+      "body": "Tonkawa won both varsity basketball games against Crescent on Monday, Dec. 14, at home. The Lady Bucs took the opener 47–35, and the Buccaneers completed the sweep with a 51–48 win.\n\nThe results move the Lady Bucs to 3–1 and the Buccaneers to 2–2 on the season.\n\n## Up Next\nBoth teams travel to Chisholm on Tuesday, Dec. 15. The Lady Bucs tip off at 6 p.m., followed by the Buccaneers at 7:30 p.m.",
+      "link": "#sport/basketball/schedule",
+      "action": "View The Basketball Schedule",
+      "date": "2026-12-14",
+      "publishedTime": "20:41",
+      "tags": [
+        "basketball",
+        "girls-basketball",
+        "boys-basketball",
+        "results"
+      ]
+    },
+    {
       "id": "newkirk-wrestling-duals-day-two-2026",
       "sport": "wrestling",
       "tag": "Wrestling • Tournament Recap",
@@ -500,7 +519,7 @@
       "sport": "boys-basketball",
       "date": "2026-12-14",
       "label": "Mon, Dec 14",
-      "time": "7:30 p.m. CT",
+      "time": "Final · W 51–48",
       "ts": "2026-12-14",
       "title": "Crescent",
       "place": "Home",
@@ -1697,6 +1716,11 @@
     ]
   ],
   "scores": [
+    [
+      "Dec. 14, 2026",
+      "Boys Basketball · Home",
+      "Tonkawa 51, Crescent 48"
+    ],
     [
       "Dec. 14, 2026",
       "Girls Basketball · Home",
