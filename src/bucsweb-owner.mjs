@@ -8,7 +8,7 @@ const photoId=/^[a-f0-9]{32}$/;
 const photoLinks=text=>[...String(text??'').matchAll(/!\[[^\]\n]*\]\(\/api\/bucsweb\/photo\/([a-f0-9]{32})\)/g)].map(m=>m[1]);
 const coverId=v=>typeof v==='string'?v.match(/^\/api\/bucsweb\/photo\/([a-f0-9]{32})$/)?.[1]:null;
 const htmlPhotoLinks=body=>[...String(body??'').matchAll(/<img\b[^>]*?\s+src\s*=\s*(["'])\/api\/bucsweb\/photo\/([a-f0-9]{32})\1/gi)].map(m=>m[2]);
-const attachedPhotos=data=>new Set((data?.articles||[]).flatMap(a=>[...(a.bodyFormat==='html'?htmlPhotoLinks(a.body):photoLinks(a.body)),coverId(a.coverPhoto)].filter(Boolean)));
+const attachedPhotos=data=>new Set((data?.articles||[]).flatMap(a=>[...(a.bodyFormat==='html'?htmlPhotoLinks(a.body):photoLinks(a.body)),coverId(a.coverPhoto),coverId(a.coverPortrait)].filter(Boolean)));
 const asHex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
 const random=(len=32)=>asHex(crypto.getRandomValues(new Uint8Array(len)));
 const digest=async s=>asHex(await crypto.subtle.digest('SHA-256',encoder.encode(s)));
@@ -85,7 +85,7 @@ const validCreditPhoto=v=>typeof v==='string'&&v.length<=1500&&(/^\/(?:media\/[a
 const validPhotoCredits=v=>Array.isArray(v)&&v.length<=100&&v.every(c=>c&&typeof c==='object'&&!Array.isArray(c)&&Object.keys(c).every(k=>['url','title','link'].includes(k))&&validCreditPhoto(c.url)&&validCreditTitle(c.title)&&validCreditLink(c.link))&&new Set(v.map(c=>c.url)).size===v.length;
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 const sheetFields={
- articles:['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags','coverPhoto','coverAlt','coverCreditTitle','coverCreditLink','photoCredits','bodyFormat','buttons'],
+ articles:['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags','coverPhoto','coverPortrait','portraitAlt','coverAlt','coverCreditTitle','coverCreditLink','photoCredits','bodyFormat','buttons'],
  games:['id','sport','date','label','time','ts','title','place','url','sourceLabel'],
  navigation:['label','link','group'],
  teams:['id','name','group','coach'],
@@ -118,6 +118,7 @@ function validate(data){
    if(sheet==='articles'&&row.publishedTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.publishedTime))return prefix+'Enter a valid publication time.';
    if(sheet==='articles'&&row.buttons!==undefined&&(!Array.isArray(row.buttons)||row.buttons.length>8||row.buttons.some(a=>!a||Array.isArray(a)||typeof a!=='object'||Object.keys(a).some(k=>k!=='label'&&k!=='link')||typeof a.label!=='string'||!a.label.trim()||a.label.length>110||typeof a.link!=='string'||!a.link.trim()||!allowedLink(a.link))))return prefix+'Add a label and a valid HTTPS link or site anchor to each button (up to eight).';
    if(sheet==='articles'&&row.bodyFormat&&!['text','html'].includes(row.bodyFormat))return prefix+'Choose Text or HTML Source.';
+   if(sheet==='articles'&&row.coverPortrait&&(!coverId(row.coverPortrait)||!row.coverPhoto||row.coverPortrait===row.coverPhoto||(row.portraitAlt!=null&&(typeof row.portraitAlt!=='string'||row.portraitAlt.length>180))))return prefix+'Choose a separate portrait crop and landscape cover.';
    if(sheet==='articles'&&row.coverPhoto&&(!coverId(row.coverPhoto)||(row.coverAlt!=null&&(typeof row.coverAlt!=='string'||row.coverAlt.length>180))))return prefix+'Choose a valid cover photo. An image description is optional, up to 180 characters.';
    if(sheet==='articles'&&(!validCreditTitle(row.coverCreditTitle)||!validCreditLink(row.coverCreditLink)||(row.photoCredits!==undefined&&!validPhotoCredits(row.photoCredits))))return prefix+'Use optional credit titles up to 180 characters and valid HTTPS credit links.';
    if(sheet==='media'&&(!validCreditTitle(row.creditTitle)||!validCreditLink(row.creditLink)))return prefix+'Use an optional photo credit title and valid HTTPS link.';
@@ -270,6 +271,11 @@ export class BucsWebEditor {
     const removed=new Set(trash.map(a=>a.id));
     if(b.data.articles.some(a=>removed.has(a.id)))return fail('Restore that article from Recently Deleted instead of publishing it from an old tab.',409);
     const existing=editorView(prev).data.articles;
+    for(const a of b.data.articles){
+     const old=existing.find(x=>x.id===a.id);
+     if(old&&!old.coverPortrait&&!a.coverPortrait&&(old.coverPhoto||'')===(a.coverPhoto||''))continue;
+     if(!a.coverPhoto||!a.coverPortrait)return fail('Set both landscape and portrait covers for '+a.title+'.');
+    }
     if(existing.some(a=>!b.data.articles.some(n=>n.id===a.id)))return fail('Use Delete Article to remove an existing article.',409);
     const data=!b.crescentCoverMigrated&&!prev?.crescentCoverMigrated?applyCrescentCover(b.data,true):b.data;
     const doc={version:version+1,data,articleTrash:trash,crescentCoverMigrated:true,savedAt:new Date().toISOString()};
