@@ -110,6 +110,20 @@ async function makeJPEG(file){
   throw Error('Could not resize that photo. Try a smaller copy.');
  }finally{URL.revokeObjectURL(url)}
 }
+const htmlText=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function htmlControls(node,row,body){
+ const opts=[['text','Article Text'],['html','HTML Source']];
+ const switcher=field(node,'bodyFormat','Article Body Format',row.bodyFormat||'text','select',opts,true);
+ const helpers=div(node,'toolbar wide');
+ const insert=snippet=>{if(!body)return;body.setRangeText(snippet,body.selectionStart,body.selectionEnd,'end');body.dispatchEvent(new Event('input'));body.focus();};
+ button(helpers,'Insert Link',()=>insert('<a href="https://example.com/">Link text</a>'));
+ button(helpers,'Insert Image URL',()=>insert('<figure><img src="https://example.com/photo.jpg" alt="Describe the photo"><figcaption>Photo caption</figcaption></figure>'));
+ button(helpers,'Insert Heading',()=>insert('<h2>Section Heading</h2>'));
+ button(helpers,'Insert Paragraph',()=>insert('<p>Paragraph text</p>'));
+ const explain=add(node,'p','Use headings, paragraphs, lists, tables, links and images. Scripts, embeds, styles and unsafe URLs aren’t published.');explain.className='muted wide';
+ const refresh=()=>{const active=switcher.value==='html';helpers.hidden=explain.hidden=!active;body.classList.toggle('html-source',active);body.spellcheck=!active;};
+ switcher.onchange=()=>{row.bodyFormat=switcher.value;markDirty();refresh();};refresh();
+}
 function coverTools(shell,row){
  const area=div(shell,'article-tools');
  add(area,'h3','Cover Photo');
@@ -156,7 +170,7 @@ function articleTools(shell,row,body){
    if(!/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(result.url||''))throw Error('The upload did not return a photo.');
    const cursor=body.selectionStart??body.value.length;
    const end=body.value.indexOf('\n',cursor), index=end<0?body.value.length:end;
-   const insert='!['+a+']('+result.url+')'+(caption?' '+caption:'');
+   const insert=row.bodyFormat==='html'?'<figure><img src="'+result.url+'" alt="'+htmlText(a)+'">'+(caption?'<figcaption>'+htmlText(caption)+'</figcaption>':'')+'</figure>':'!['+a+']('+result.url+')'+(caption?' '+caption:'');
    const before=body.value.slice(0,index).trimEnd(),after=body.value.slice(index).trimStart();
    body.value=[before,insert,after].filter(Boolean).join('\n\n');
    body.dispatchEvent(new Event('input'));upload.value='';alt.value='';cap.value='';
@@ -205,7 +219,7 @@ function render(){
     if(section==='games'&&key==='date'){row.label='';row.ts=row.date;}
     dirty=true;document.getElementById('publish').disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Publish Changes makes them live.';rowSelect.options[sel].textContent=display(row);};
   }
-  if(section==='articles'){coverTools(shell,row);articleTools(shell,row,g.querySelector('[name="body"]'));}
+  if(section==='articles'){const body=g.querySelector('[name="body"]');htmlControls(g,row,body);coverTools(shell,row);articleTools(shell,row,body);}
   const controls=div(shell,'toolbar');
   button(controls,'Move Up',()=>{if(sel>0){[rows[sel-1],rows[sel]]=[rows[sel],rows[sel-1]];sel--;dirty=true;render()}}).disabled=sel===0;
   button(controls,'Move Down',()=>{if(sel+1<rows.length){[rows[sel],rows[sel+1]]=[rows[sel+1],rows[sel]];sel++;dirty=true;render()}}).disabled=sel+1===rows.length;

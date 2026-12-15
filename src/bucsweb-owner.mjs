@@ -6,7 +6,8 @@ const encoder=new TextEncoder(), maxSize=700000, maxPhoto=450000;
 const photoId=/^[a-f0-9]{32}$/;
 const photoLinks=text=>[...String(text??'').matchAll(/!\[[^\]\n]*\]\(\/api\/bucsweb\/photo\/([a-f0-9]{32})\)/g)].map(m=>m[1]);
 const coverId=v=>typeof v==='string'?v.match(/^\/api\/bucsweb\/photo\/([a-f0-9]{32})$/)?.[1]:null;
-const attachedPhotos=data=>new Set((data?.articles||[]).flatMap(a=>[...photoLinks(a.body),coverId(a.coverPhoto)].filter(Boolean)));
+const htmlPhotoLinks=body=>[...String(body??'').matchAll(/<img\b[^>]*?\s+src\s*=\s*(["'])\/api\/bucsweb\/photo\/([a-f0-9]{32})\1/gi)].map(m=>m[2]);
+const attachedPhotos=data=>new Set((data?.articles||[]).flatMap(a=>[...(a.bodyFormat==='html'?htmlPhotoLinks(a.body):photoLinks(a.body)),coverId(a.coverPhoto)].filter(Boolean)));
 const asHex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
 const random=(len=32)=>asHex(crypto.getRandomValues(new Uint8Array(len)));
 const digest=async s=>asHex(await crypto.subtle.digest('SHA-256',encoder.encode(s)));
@@ -64,7 +65,7 @@ function allowedLink(v){if(!v)return true;if(typeof v!=='string'||v.length>1500|
 }
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 const sheetFields={
- articles:['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags','coverPhoto','coverAlt'],
+ articles:['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags','coverPhoto','coverAlt','bodyFormat'],
  games:['id','sport','date','label','time','ts','title','place','url','sourceLabel'],
  navigation:['label','link','group'],
  teams:['id','name','group','coach'],
@@ -95,6 +96,7 @@ function validate(data){
    if(!allowedLink(row.link)||!allowedLink(row.url)||!allowedLink(row.host)||row.image&&!(/^\/media\/[a-z0-9/_.-]+$/i.test(row.image)&&!row.image.includes('..')||/^https:\/\//i.test(row.image)&&allowedLink(row.image)))return prefix+'Invalid link. Use an HTTPS URL or a site anchor.';
    if(sheet==='articles'&&row.tags!==undefined&&(!Array.isArray(row.tags)||row.tags.length>12||row.tags.some(t=>!slug(t))||new Set(row.tags).size!==row.tags.length))return prefix+'Use up to 12 unique tags.';
    if(sheet==='articles'&&row.publishedTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.publishedTime))return prefix+'Enter a valid publication time.';
+   if(sheet==='articles'&&row.bodyFormat&&!['text','html'].includes(row.bodyFormat))return prefix+'Choose Text or HTML Source.';
    if(sheet==='articles'&&row.coverPhoto&&(!coverId(row.coverPhoto)||typeof row.coverAlt!=='string'||!row.coverAlt.trim()||row.coverAlt.length>180))return prefix+'Choose a cover photo and enter its image description.';
    if(sheet==='articles'&&!validDate(row.date))return prefix+'Enter the article date.';
    if(sheet==='games'&&(!validDate(row.date)||!sportIds.has(row.sport)||row.ts&&!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2})?$/.test(row.ts)))return prefix+'Choose a valid date and sport.';
