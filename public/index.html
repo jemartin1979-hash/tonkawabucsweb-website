@@ -451,7 +451,7 @@ const blank=(t,m)=>'<div class="note"><h2>'+t+'</h2><p>'+m+'</p></div>';
 if(cms?.navigation)document.getElementById('main-nav').innerHTML=displayNav();
 document.getElementById('sports-menu').innerHTML='<a href="#sports"><strong>All Sports</strong></a>'+browseGroups.map(([name,list])=>'<div class="sportgroup">'+name+'</div>'+list.map(([id,label])=>'<a href="#sport/'+id+'">'+label+'</a>').join('')).join('');
 const featureAssets={season:'/media/2026-football-season.png'};
-const featurePhoto=s=>featureAssets[s.id]||s.body?.match(/!\[[^\]]*\]\((\/media\/[a-z0-9/_-]+\.(?:jpg|jpeg|png|webp)|\/api\/bucsweb\/photo\/[a-f0-9]{32})\)/i)?.[1]||'';
+const featurePhoto=s=>/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(s.coverPhoto||'')?s.coverPhoto:featureAssets[s.id]||s.body?.match(/!\[[^\]]*\]\((\/media\/[a-z0-9/_-]+\.(?:jpg|jpeg|png|webp)|\/api\/bucsweb\/photo\/[a-f0-9]{32})\)/i)?.[1]||'';
 const featureKind=s=>/basketball/.test(s.sport)?'basketball':/wrestling/.test(s.sport)?'wrestling':/football/.test(s.sport)?'football':'community';
 const featureArt=s=>{
  const photo=featurePhoto(s),kind=featureKind(s);

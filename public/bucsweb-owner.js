@@ -110,6 +110,35 @@ async function makeJPEG(file){
   throw Error('Could not resize that photo. Try a smaller copy.');
  }finally{URL.revokeObjectURL(url)}
 }
+function coverTools(shell,row){
+ const area=div(shell,'article-tools');
+ add(area,'h3','Cover Photo');
+ add(area,'p','This picture replaces the generic image on the homepage story slider and story card. It does not change the photos in the article.').className='muted';
+ const holder=div(area,'cover-preview'),g=div(area,'grid'),file=field(g,'cover-file','Choose A Cover Photo','','file');
+ file.accept='image/jpeg,image/png,image/webp';
+ const alt=field(g,'cover-description','Image Description',row.coverAlt||'');alt.maxLength=180;
+ const controls=div(area,'toolbar');
+ const update=()=>{
+  holder.replaceChildren();
+  if(/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(row.coverPhoto||'')){const im=add(holder,'img');im.src=row.coverPhoto;im.alt=row.coverAlt||'Article cover';}
+  else add(holder,'p','No custom cover selected.').className='muted';
+  remove.disabled=!row.coverPhoto;
+ };
+ const apply=button(controls,'Set Cover Photo',async()=>{
+  const a=alt.value.trim();if(!file.files?.[0]||!a){status('Choose a cover photo and enter an image description.',true);return;}
+  const fields=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);
+  for(const el of fields)el.disabled=true;
+  status('Preparing the cover photo…');
+  try{
+   const jpeg=await makeJPEG(file.files[0]), result=await api('upload-photo',{jpeg});
+   if(!/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(result.url||''))throw Error('The upload did not return a cover photo.');
+   row.coverPhoto=result.url;row.coverAlt=a;file.value='';markDirty();status('Cover photo set. Publish Changes makes it live.');
+  }catch(err){status(err.message,true)}finally{for(const el of fields)el.disabled=false;document.getElementById('publish').disabled=!dirty;update();}
+ });
+ const remove=button(controls,'Remove Cover Photo',()=>{delete row.coverPhoto;delete row.coverAlt;alt.value='';markDirty();update();status('Cover photo removed from this edit. Publish Changes to go live.');});
+ alt.oninput=()=>{if(row.coverPhoto){row.coverAlt=alt.value.trim();markDirty();}};
+ update();
+}
 function articleTools(shell,row,body){
  const area=div(shell,'article-tools');add(area,'h3','Story Photos And Preview');
  add(area,'p','Place the cursor where the photo should go. Add a short image description and an optional caption. Photos stay private until you publish the article.').className='muted';
@@ -176,7 +205,7 @@ function render(){
     if(section==='games'&&key==='date'){row.label='';row.ts=row.date;}
     dirty=true;document.getElementById('publish').disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Publish Changes makes them live.';rowSelect.options[sel].textContent=display(row);};
   }
-  if(section==='articles')articleTools(shell,row,g.querySelector('[name="body"]'));
+  if(section==='articles'){coverTools(shell,row);articleTools(shell,row,g.querySelector('[name="body"]'));}
   const controls=div(shell,'toolbar');
   button(controls,'Move Up',()=>{if(sel>0){[rows[sel-1],rows[sel]]=[rows[sel],rows[sel-1]];sel--;dirty=true;render()}}).disabled=sel===0;
   button(controls,'Move Down',()=>{if(sel+1<rows.length){[rows[sel],rows[sel+1]]=[rows[sel+1],rows[sel]];sel++;dirty=true;render()}}).disabled=sel+1===rows.length;
