@@ -167,13 +167,25 @@ body.homepage{background:#f7f7f5;color:#171717}
 .score-feature:has(.html-uploaded-img){display:flow-root}.score-feature .html-uploaded-img{display:block;width:min(42%,475px);height:auto;float:right;clear:right;margin:.35rem 0 1.2rem 1.5rem}.score-feature figure:has(>.html-uploaded-img){float:right;clear:right;width:min(42%,475px);margin:.35rem 0 1.2rem 1.5rem}.score-feature figure>.html-uploaded-img{float:none;width:100%;margin:0}.score-feature figure figcaption{font-size:.88rem;color:var(--muted);margin-top:.35rem}@media(max-width:660px){.score-feature .html-uploaded-img,.score-feature figure:has(>.html-uploaded-img){float:none;width:min(100%,475px);margin:1rem auto}.score-feature figure>.html-uploaded-img{width:100%;margin:0}}
 .nav-owner{flex:none;display:inline-block;padding:.38rem .63rem;border:1px solid #96735a;border-radius:.32rem;color:#fff;text-decoration:none;font-size:.88rem;font-weight:850;white-space:nowrap}.nav-owner:hover{color:#ffb27d}.nav-frame form{margin-left:0}.owner-article-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem;margin:0 0 1rem;padding:.65rem .8rem;border:1px solid var(--line);background:var(--panel);border-radius:.45rem}.owner-article-actions span{color:#ffb79a}.owner-article-actions button.owner-delete{background:#4f2924;border-color:#aa6355}.owner-article-actions button:disabled{opacity:.55}@media(max-width:475px){.nav-frame form{max-width:100%;margin-left:auto}.nav-frame form .field{max-width:7.6rem}.nav-owner{margin-left:auto}}
 .feature-slide{grid-area:1/1}.feature-slide.slide-in-next{z-index:1;animation:feature-in-next .52s ease-in-out both}.feature-slide.slide-in-prev{z-index:1;animation:feature-in-prev .52s ease-in-out both}.feature-slide.slide-out-next{animation:feature-out-next .52s ease-in-out both;pointer-events:none}.feature-slide.slide-out-prev{animation:feature-out-prev .52s ease-in-out both;pointer-events:none}@keyframes feature-in-next{from{transform:translateX(100%)}to{transform:translateX(0)}}@keyframes feature-in-prev{from{transform:translateX(-100%)}to{transform:translateX(0)}}@keyframes feature-out-next{from{transform:translateX(0)}to{transform:translateX(-100%)}}@keyframes feature-out-prev{from{transform:translateX(0)}to{transform:translateX(100%)}}.feature-controls{align-items:center}.feature-controls .feature-play{width:auto;height:26px;display:inline-flex;align-items:center;padding:0 .44rem;margin-left:.25rem;border:1px solid #fff8;background:#171312;color:#fff;font-size:.72rem;font-weight:750}@media(prefers-reduced-motion:reduce){.feature-slide{animation:none!important}}
+
+/* Size the wordmark to its allocated header column, not the viewport.
+   Separate intrinsic-width motto and logo from the flexible text column. */
+.mast-band .mast{display:flex;flex-wrap:nowrap;align-items:center;gap:clamp(.65rem,1.7vw,1.4rem)}
+.mast .brand{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;flex:1 1 0;min-width:0;margin:0;gap:clamp(.4rem,1.25vw,1.25rem)}
+.mast .brand-flag{width:clamp(65px,9vw,150px)}
+.brand-wordmark{display:block;min-width:0;container-type:inline-size}
+.mast .brand-name{font-size:clamp(1rem,3.6vw,4.4rem);line-height:1;letter-spacing:-.067em;white-space:nowrap}
+.mast .mast-motto{flex:0 0 auto;margin-left:0;white-space:nowrap;font-size:clamp(1rem,2.4vw,2.75rem);padding-left:clamp(.6rem,1.2vw,1.15rem)}
+@media(max-width:790px){.mast .brand{max-width:42rem;margin-inline:auto}.mast .brand-flag{width:clamp(52px,12.5vw,100px)}.mast .brand-name{font-size:clamp(1rem,5.7vw,3.25rem)}}
+@supports(font-size:1cqw){.mast .brand-name{font-size:min(5.6rem,8.45cqw)}}
+
 </style>
 </head>
 <body>
 <a class="skip" href="#content">Skip To Content</a>
 <aside class="preview" aria-label="Site status"><div class="wrap"><span class="local-edition">Tonkawa · Oklahoma</span><span><strong>Site Under Construction</strong> · BucsWeb is live, but some pages and schedules are still incomplete. Work continues as we add and update coverage.</span></div></aside>
 <header class="site-head"><div class="mast-band"><div class="wrap mast">
-  <a class="brand" href="#home" aria-label="Tonkawa BucsWeb Home"><img class="brand-flag" src="/bucsweb-flag.svg" alt="" width="160" height="100"><strong class="brand-name">Tonkawa Bucs<b>Web</b></strong></a>
+  <a class="brand" href="#home" aria-label="Tonkawa BucsWeb Home"><img class="brand-flag" src="/bucsweb-flag.svg" alt="" width="160" height="100"><span class="brand-wordmark"><strong class="brand-name">Tonkawa Bucs<b>Web</b></strong></span></a>
   <span class="mast-motto">Together</span>
 </div></div><div class="wrap nav-frame" id="nav-frame">
   <button type="button" id="nav-toggle" aria-expanded="false" aria-controls="main-nav">☰ Menu</button>
