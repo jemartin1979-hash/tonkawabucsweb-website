@@ -156,6 +156,8 @@ body.homepage{background:#f7f7f5;color:#171717}
  .story-thumb .art-flag{width:43%;top:0}
 }
 
+.score-feature:has(.uploaded-photo){display:flow-root}.score-feature .uploaded-photo{float:right;clear:right;width:clamp(215px,42%,475px);margin:.35rem 0 1.2rem 1.5rem}.uploaded-photo img{display:block;width:100%;height:auto}.uploaded-photo figcaption{color:var(--muted);font-size:.88rem;margin:.35rem 0}.score-feature .result-wrap{clear:both}.draft-article-preview .site-head,.draft-article-preview .preview,.draft-article-preview footer,.draft-article-preview .skip{display:none}.draft-article-preview #content{padding-block:.8rem;width:calc(100% - 1.5rem)}
+@media(max-width:660px){.score-feature .uploaded-photo{float:none;width:min(100%,475px);margin:1rem auto}}
 </style>
 </head>
 <body>
@@ -185,7 +187,7 @@ body.homepage{background:#f7f7f5;color:#171717}
       <div class="fine">Tonkawa BucsWeb is independent of Tonkawa Public Schools.</div>
       <div class="fine">A <a href="/leaving?to=https%3A%2F%2Fsaltforkdigital.com%2F" data-external-destination="https://saltforkdigital.com/">Salt Fork Digital</a> Project</div>
     </div>
-    <div><a href="#about">About BucsWeb</a> &nbsp;·&nbsp; <a href="https://www.tonkawa.k12.ok.us/page/athletics">School Athletics</a></div>
+    <div><a href="/admin">Admin Login</a> &nbsp;·&nbsp; <a href="#about">About BucsWeb</a> &nbsp;·&nbsp; <a href="https://www.tonkawa.k12.ok.us/page/athletics">School Athletics</a></div>
   </div>
 </footer>
 <script src="/api/bucsweb/content.js"></script>
@@ -414,8 +416,13 @@ const bodyLine=p=>{
  if(internal)return '<p>'+src(internal[2],escapeHTML(internal[1]))+'</p>';
  const replay=p.match(/^\[([^\]\n]+)\]\((https:\/\/[^\s"'<>\)]+)\)$/i);
  if(replay){try{const u=new URL(replay[2]);if(u.protocol==='https:'&&!u.username&&!u.password)return '<p>'+src(textSafe(u.href),escapeHTML(replay[1]))+'</p>';}catch{}}
- const m=p.match(/^!\[([^\]\n]*)\]\(([^\s"'<>\)]+)\)$/);
- if(m){try{const u=new URL(m[2],location.origin);if(u.protocol==='https:'&&!u.username&&!u.password&&(!m[2].startsWith('/')||m[2].startsWith('/media/')))return '<figure class="article-photo"><img src="'+textSafe(u.href)+'" loading="lazy" alt="'+textSafe(m[1])+'"></figure>'}catch{}}
+ const m=p.match(/^!\[([^\]\n]*)\]\(([^\s"'<>\)]+)\)(?:[ \t]+(.+))?$/);
+ if(m){try{
+  const u=new URL(m[2],location.origin),uploaded=u.origin===location.origin&&/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(u.pathname)&&!u.search&&!u.hash;
+  if(u.protocol==='https:'&&!u.username&&!u.password&&(!m[2].startsWith('/')||m[2].startsWith('/media/')||uploaded)){
+   return '<figure class="article-photo'+(uploaded?' uploaded-photo':'')+'"><img src="'+textSafe(u.href)+'" loading="lazy" alt="'+textSafe(m[1])+'">'+(m[3]?'<figcaption>'+escapeHTML(m[3])+'</figcaption>':'')+'</figure>';
+  }
+ }catch{}}
  return '<p>'+escapeHTML(p)+'</p>';
 };
 const articleTable=chunk=>{
@@ -444,7 +451,7 @@ const blank=(t,m)=>'<div class="note"><h2>'+t+'</h2><p>'+m+'</p></div>';
 if(cms?.navigation)document.getElementById('main-nav').innerHTML=displayNav();
 document.getElementById('sports-menu').innerHTML='<a href="#sports"><strong>All Sports</strong></a>'+browseGroups.map(([name,list])=>'<div class="sportgroup">'+name+'</div>'+list.map(([id,label])=>'<a href="#sport/'+id+'">'+label+'</a>').join('')).join('');
 const featureAssets={season:'/media/2026-football-season.png'};
-const featurePhoto=s=>featureAssets[s.id]||s.body?.match(/!\[[^\]]*\]\((\/media\/[a-z0-9/_-]+\.(?:jpg|jpeg|png|webp))\)/i)?.[1]||'';
+const featurePhoto=s=>featureAssets[s.id]||s.body?.match(/!\[[^\]]*\]\((\/media\/[a-z0-9/_-]+\.(?:jpg|jpeg|png|webp)|\/api\/bucsweb\/photo\/[a-f0-9]{32})\)/i)?.[1]||'';
 const featureKind=s=>/basketball/.test(s.sport)?'basketball':/wrestling/.test(s.sport)?'wrestling':/football/.test(s.sport)?'football':'community';
 const featureArt=s=>{
  const photo=featurePhoto(s),kind=featureKind(s);
@@ -684,7 +691,25 @@ navToggle.addEventListener('click',()=>navToggle.setAttribute('aria-expanded',St
 document.getElementById('main-nav').addEventListener('click',e=>{if(e.target.closest('a'))closeMobileMenu();});
 navFrame.addEventListener('keydown',e=>{if(e.key==='Escape'&&navFrame.classList.contains('is-open')){closeMobileMenu();navToggle.focus();}});
 window.addEventListener('hashchange',()=>{closeMobileMenu();show();});
-show(false);
+
+function previewLink(raw){
+ if(typeof raw!=='string'||!raw||raw.length>1500||/[\s"'<>\x00-\x1f]/.test(raw))return '';
+ if(/^#[a-z0-9/-]+$/i.test(raw)||/^mailto:[\w.+-]+@[\w.-]+$/i.test(raw))return raw;
+ try{const u=new URL(raw);if(u.protocol==='https:'&&!u.username&&!u.password)return u.href;}catch{}
+ return '';
+}
+if(new URLSearchParams(location.search).get('editorArticlePreview')==='1'&&window.parent!==window){
+ document.body.classList.add('draft-article-preview');v.textContent='Loading draft preview…';
+ window.addEventListener('message',e=>{
+  if(e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='bucsweb-article-preview')return;
+  const draft=e.data.article;
+  if(!draft||typeof draft!=='object'||typeof draft.body!=='string'||draft.body.length>24000)return;
+  const date=/^\d{4}-\d{2}-\d{2}$/.test(draft.date||'')&&!Number.isNaN(Date.parse(draft.date))?draft.date:'';
+  v.innerHTML=storyMarkup(storyFromCms({id:'draft',title:draft.title||'Untitled Article',tag:draft.tag||'News',sport:typeof draft.sport==='string'?draft.sport:'community',deck:draft.deck||'',headline:draft.headline||'',body:draft.body,date,publishedTime:draft.publishedTime,tags:Array.isArray(draft.tags)?draft.tags.filter(t=>typeof t==='string'&&/^[a-z0-9-]+$/.test(t)).slice(0,12):[],link:previewLink(draft.link),action:draft.action}));
+  // Keep a read-only preview in its frame rather than following story links.
+  for(const a of v.querySelectorAll('a'))a.addEventListener('click',ev=>ev.preventDefault());
+ });
+}else show(false);
 </script>
 </body>
 </html>

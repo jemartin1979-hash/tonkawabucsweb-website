@@ -2,7 +2,10 @@ import seed from './bucsweb-content.json';
 const ACTIVATION={"proof":"b8020d0c70b2272617b7fd7b684af70ff3183eb821cb5c4fbac06c06c417e29e","tokenHash":"eae5578480158e455b9f2780cfcb3447877ba58b498e3630d6f7887e2ce456ff"};
 const OWNER='bucsweb', EMAIL='tonkawabucsweb@gmail.com';
 const ROUTES='/api/bucsweb/';
-const encoder=new TextEncoder(), maxSize=700000;
+const encoder=new TextEncoder(), maxSize=700000, maxPhoto=450000;
+const photoId=/^[a-f0-9]{32}$/;
+const photoLinks=text=>[...String(text??'').matchAll(/!\[[^\]\n]*\]\(\/api\/bucsweb\/photo\/([a-f0-9]{32})\)/g)].map(m=>m[1]);
+const attachedPhotos=data=>new Set((data?.articles||[]).flatMap(a=>photoLinks(a.body)));
 const asHex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
 const random=(len=32)=>asHex(crypto.getRandomValues(new Uint8Array(len)));
 const digest=async s=>asHex(await crypto.subtle.digest('SHA-256',encoder.encode(s)));
@@ -101,10 +104,10 @@ export default {async fetch(req,env){
  if(!(p.startsWith(ROUTES)||['/admin','/admin/','/admin.html','/bucsweb-editor','/bucsweb-editor.html'].includes(p)))return env.ASSETS.fetch(req);
  if(u.hostname!=='tonkawabucsweb.com'&&u.hostname!=='www.tonkawabucsweb.com'&&u.hostname!=='localhost'&&u.hostname!=='127.0.0.1')return fail('Not found.',404);
  if (p==='/admin.html'||p==='/admin/'||p==='/bucsweb-editor'||p==='/bucsweb-editor.html')return Response.redirect(u.origin+'/admin',308);
- if (p==='/admin'&&req.method==='GET'){
-  const response=await env.ASSETS.fetch(new Request(u.origin+'/bucsweb-editor'));
+ if (p==='/admin'&&noWrite.includes(req.method)){
+  const response=await env.ASSETS.fetch(new Request(u.origin+'/bucsweb-editor',{method:req.method}));
   const headers=new Headers(response.headers);for(const [k,v] of Object.entries(security))headers.set(k,v);
-  headers.set('Content-Security-Policy',"default-src 'none'; connect-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  headers.set('Content-Security-Policy',"default-src 'none'; connect-src 'self'; img-src 'self' data: blob:; frame-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   return new Response(response.body,{status:response.status,headers});
  }
  if(!p.startsWith(ROUTES))return fail('Not found.',404);
@@ -122,10 +125,18 @@ export class BucsWebEditor {
   const sessionKey=sessionId?'session:'+await digest(sessionId):'';
   const session=sessionKey?await this.db.get(sessionKey):null;
   const signed=account&&session?.expiry>now&&session.epoch===account.epoch;
+  if(noWrite.includes(req.method)&&action.startsWith('photo/')){
+   const id=action.slice(6);if(!photoId.test(id))return fail('Photo not found.',404);
+   const doc=await this.db.get('site');
+   if(!signed&&!attachedPhotos(doc?.data).has(id))return fail('Photo not found.',404);
+   const photo=await this.db.get('photo:'+id);if(!photo)return fail('Photo not found.',404);
+   return new Response(req.method==='HEAD'?null:photo,{headers:{...security,'Content-Type':'image/jpeg','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; sandbox"}});
+  }
   if(req.method==='GET'&&action==='session')return json({signedIn:!!signed,setup:!account,...(signed?{username:OWNER,email:account.email}:{})});
   if(req.method==='GET'&&action==='site'&&signed){const doc=await this.db.get('site');return json(doc?{...doc,data:withScheduleCorrections({...fallback,...doc.data})}:{version:0,data:fallback});}
   if(req.method!=='POST')return fail(signed?'Not found.':'Please sign in.',signed?404:401);
-  const limit=action==='save'?maxSize+10000:8000;
+  if(action==='upload-photo'&&!signed)return fail('Please sign in.',401);
+  const limit=action==='save'?maxSize+10000:action==='upload-photo'?Math.ceil(maxPhoto*4/3)+1000:8000;
   if(!req.body||Number(req.headers.get('Content-Length')??0)>limit)return fail('Request too large.',413);
   const reader=req.body.getReader();const chunks=[];let n=0;
   while(true){const {value,done}=await reader.read();if(done)break;n+=value.length;if(n>limit){await reader.cancel();return fail('Request too large.',413)}chunks.push(value);}
@@ -165,8 +176,28 @@ export class BucsWebEditor {
    const salt=b.newPassword?random(16):account.salt,hash=b.newPassword?await password(b.newPassword,salt):account.hash;
    return this.ctx.blockConcurrencyWhile(async()=>{if((await this.db.get('owner')).epoch!==account.epoch)return fail('Account changed in another tab.',409);const updated={email,salt,hash,epoch:account.epoch+1};await this.db.put('owner',updated);return this.start(updated,now)});
   }
+  if(action==='upload-photo'){
+   if(typeof b.jpeg!=='string'||b.jpeg.length>Math.ceil(maxPhoto*4/3))return fail('Invalid or oversized photo.');
+   let raw;try{raw=Uint8Array.from(atob(b.jpeg),c=>c.charCodeAt(0))}catch{return fail('Invalid photo.')}
+   if(raw.length<10||raw.length>maxPhoto||raw[0]!==255||raw[1]!==216||raw[2]!==255||raw.at(-2)!==255||raw.at(-1)!==217)return fail('Upload a valid JPEG photo.');
+   // Keep the original upload private; visitors can only read images in a published article.
+   return this.ctx.blockConcurrencyWhile(async()=>{
+    const k='rate:photos',old=await this.db.get(k),bucket=old?.until>now?old:{count:0,until:now+86400000};
+    if((await this.db.get('owner'))?.epoch!==account.epoch)return fail('Please sign in again.',401);
+    if(bucket.count>=35)return fail('Too many photos today. Try again tomorrow.',429);
+    const id=random(16);bucket.count++;
+    await this.db.put({[k]:bucket,['photo:'+id]:raw});return json({url:ROUTES+'photo/'+id},201);
+   });
+  }
   if(action==='save'){
    const invalid=validate(b.data);if(invalid)return fail(invalid);
+   const pics=attachedPhotos(b.data);
+   if(pics.size>0){
+    const previous=attachedPhotos((await this.db.get('site'))?.data);
+    const added=[...pics].filter(id=>!previous.has(id));
+    if(added.length>20)return fail('Publish up to 20 new story photos at a time.');
+    if(added.length&&(await this.db.get(added.map(id=>'photo:'+id))).size!==added.length)return fail('A story photo is missing. Attach it again before publishing.');
+   }
    return this.ctx.blockConcurrencyWhile(async()=>{const prev=await this.db.get('site'),version=prev?.version??0;
     if(b.version!==version)return fail('This content was edited in another tab. Export your work before reloading.',409);
     const doc={version:version+1,data:b.data,savedAt:new Date().toISOString()};

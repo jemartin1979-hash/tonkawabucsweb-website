@@ -85,25 +85,83 @@ function backup(){
  const a=document.createElement('a');const url=URL.createObjectURL(new Blob([JSON.stringify(doc.data,null,2)],{type:'application/json'}));a.href=url;a.download='bucsweb-content-backup-'+localDate()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function publish(){
- try{const b=document.getElementById('publish');b.disabled=true;const next=await api('save',doc);doc=next;dirty=false;render();status('Saved to the site preview. The public homepage is unchanged.');}catch(e){status(e.message,true);const b=document.getElementById('publish');if(b)b.disabled=false}
+ const article=section==='articles'?doc.data.articles[sel]:null;
+ let disabled=[];
+ try{const b=document.getElementById('publish');disabled=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);for(const el of disabled)el.disabled=true;b.disabled=true;const next=await api('save',doc);doc=next;dirty=false;render();status('Published to the live website.');if(article){msg.append(nl());const a=add(msg,'a','View Published Article');a.href='/#story/'+encodeURIComponent(article.id);a.target='_blank';a.rel='noopener';}}catch(e){status(e.message,true);for(const el of disabled)el.disabled=false;const b=document.getElementById('publish');if(b)b.disabled=!dirty}
 }
+
+function markDirty(){dirty=true;document.getElementById('publish').disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Publish Changes makes them live.';}
+async function makeJPEG(file){
+ if(!file||!/^image\/(jpeg|png|webp)$/i.test(file.type)||file.size>15*1024*1024)throw Error('Choose a JPG, PNG, or WebP photo under 15 MB.');
+ const url=URL.createObjectURL(file);
+ try{
+  const im=new Image();im.src=url;await im.decode();
+  if(!im.naturalWidth||!im.naturalHeight||im.naturalWidth*im.naturalHeight>48000000)throw Error('The photo is too large. Choose a smaller copy.');
+  const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');
+  for(const max of [1600,1240,900]){
+   const ratio=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));
+   canvas.width=Math.max(1,Math.round(im.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(im.naturalHeight*ratio));
+   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(im,0,0,canvas.width,canvas.height);
+   for(const quality of [.84,.71,.56]){
+    const data=canvas.toDataURL('image/jpeg',quality).split(',')[1];
+    if(data&&data.length<=600000)return data;
+   }
+  }
+  throw Error('Could not resize that photo. Try a smaller copy.');
+ }finally{URL.revokeObjectURL(url)}
+}
+function articleTools(shell,row,body){
+ const area=div(shell,'article-tools');add(area,'h3','Story Photos And Preview');
+ add(area,'p','Place the cursor where the photo should go. Add a short image description and an optional caption. Photos stay private until you publish the article.').className='muted';
+ const g=div(area,'grid'),upload=field(g,'story-photo','Choose A Photo','','file'),alt=field(g,'photo-alt','Image Description'),cap=field(g,'photo-caption','Caption (Optional)');
+ upload.accept='image/jpeg,image/png,image/webp';alt.maxLength=180;cap.maxLength=220;
+ const controls=div(area,'toolbar');
+ const attach=button(controls,'Attach Photo',async()=>{
+  const a=alt.value.trim().replace(/[\[\]\r\n]/g,' '), caption=cap.value.trim().replace(/[\r\n]/g,' ');
+  if(!body||!upload.files?.[0]||!a){status('Choose a photo and enter an image description.',true);return}
+  const fields=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);
+  for(const el of fields)el.disabled=true;
+  status('Preparing the photo…');
+  try{
+   const jpeg=await makeJPEG(upload.files[0]), result=await api('upload-photo',{jpeg});
+   if(!/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(result.url||''))throw Error('The upload did not return a photo.');
+   const cursor=body.selectionStart??body.value.length;
+   const end=body.value.indexOf('\n',cursor), index=end<0?body.value.length:end;
+   const insert='!['+a+']('+result.url+')'+(caption?' '+caption:'');
+   const before=body.value.slice(0,index).trimEnd(),after=body.value.slice(index).trimStart();
+   body.value=[before,insert,after].filter(Boolean).join('\n\n');
+   body.dispatchEvent(new Event('input'));upload.value='';alt.value='';cap.value='';
+   closePreview();status('Photo attached. Preview it, then publish when ready.');
+   body.focus();
+  }catch(err){status(err.message,true)}finally{for(const el of fields)el.disabled=false;document.getElementById('publish').disabled=!dirty;}
+ });
+ let frame=null;
+ const closePreview=()=>{frame?.remove();frame=null;};
+ button(controls,'Preview Article',()=>{
+  closePreview();frame=add(area,'iframe');frame.title='Draft Article Preview';frame.className='draft-preview';
+  frame.onload=()=>frame?.contentWindow?.postMessage({type:'bucsweb-article-preview',article:{...row}},location.origin);
+  frame.src='/?editorArticlePreview=1';
+ });
+ button(controls,'Close Preview',closePreview);
+}
+
 function render(){
- app.replaceChildren();const top=div(app,'toolbar');button(top,'Save To Site Preview',publish,'').id='publish';document.getElementById('publish').disabled=!dirty;
+ app.replaceChildren();const top=div(app,'toolbar');button(top,'Publish Changes',publish,'').id='publish';document.getElementById('publish').disabled=!dirty;
  button(top,'Export Content Backup',backup);
  button(top,'Account Settings',account);
  button(top,'Sign Out',async()=>{if(dirty&&!confirm('Unsaved changes will be lost. Sign out?'))return;try{await api('logout',{});doc=null;owner=null;dirty=false;sel=-1;init();status('Signed out.')}catch(e){status(e.message,true)}});
- const tip=add(app,'p',dirty?'Unsaved changes. Use Save To Site Preview when ready.':'Changes go to the test site only. The public homepage stays as it is.');tip.className='muted';tip.id='editing-tip';
+ const tip=add(app,'p',dirty?'Unsaved changes. Publish Changes makes them live.':'Only published changes appear on the live website.');tip.className='muted';tip.id='editing-tip';
  const shell=div(app,'panel');const tabsList=div(shell,'compact');const chooser=field(tabsList,'section','What Do You Want To Edit?',section,'select',Object.entries(tabs).map(([k,v])=>[k,v[0]]));
  chooser.onchange=()=>{section=chooser.value;sel=-1;status();render()};
  const rows=doc.data[section],tools=div(shell,'toolbar');
- button(tools,'Add New',()=>{rows.push(newRow());sel=rows.length-1;dirty=true;render();});
+ button(tools,section==='articles'?'Add Article':'Add New',()=>{rows.push(newRow());sel=rows.length-1;dirty=true;render();app.querySelector('[name="title"]')?.focus();});
  if(rows.length){
   if(sel<0||sel>=rows.length)sel=0;
   const rowSelect=field(shell,'row','Choose An Entry',String(sel),'select',rows.map((r,i)=>[String(i),display(r)]));rowSelect.onchange=()=>{sel=Number(rowSelect.value);render()};
   const row=rows[sel],g=div(shell,'grid');
   if(section==='games'||section==='boysWrestling'||section==='girlsWrestling')add(shell,'p','To count a final toward the team record, edit the schedule entry and enter a result such as Final · W 60–52 or Final · L 39–51, with Tonkawa’s score first. A Scoreboard entry by itself does not change the schedule record.').className='muted';
   if(section==='articles')add(shell,'p','Tags control where articles appear. Examples: Football, Basketball, Highlight, Spotlight. Use commas between tags.').className='muted';
-  if(section==='articles'||section==='pages')add(shell,'p','Use blank lines for paragraphs and ## for headings. To place an image, add a line like ![Description](https://example.com/photo.jpg).').className='muted';
+  if(section==='articles'||section==='pages')add(shell,'p','Use a blank line between paragraphs and ## at the start of a section heading.').className='muted';
   if(section==='pages')add(shell,'p','To place this page in a menu, add a destination such as #page/'+row.id+' under Menus.').className='muted';
   if(section==='navigation')add(shell,'p','Use Main for the top bar, or enter a group name such as Features. Sports are managed under Sports & Coaches.').className='muted';
   for(const [key,label,kind='text'] of tabs[section][1]){
@@ -116,12 +174,13 @@ function render(){
    if(kind==='number'){element.min='0';element.max='999';element.step='1';}
    element.oninput=()=>{row[key]=key==='tags'?[...new Set(element.value.split(',').map(v=>v.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')).filter(Boolean))]:kind==='number'?(element.value===''?null:Number(element.value)):element.value;
     if(section==='games'&&key==='date'){row.label='';row.ts=row.date;}
-    dirty=true;document.getElementById('publish').disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Use Save To Site Preview when ready.';rowSelect.options[sel].textContent=display(row);};
+    dirty=true;document.getElementById('publish').disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Publish Changes makes them live.';rowSelect.options[sel].textContent=display(row);};
   }
+  if(section==='articles')articleTools(shell,row,g.querySelector('[name="body"]'));
   const controls=div(shell,'toolbar');
   button(controls,'Move Up',()=>{if(sel>0){[rows[sel-1],rows[sel]]=[rows[sel],rows[sel-1]];sel--;dirty=true;render()}}).disabled=sel===0;
   button(controls,'Move Down',()=>{if(sel+1<rows.length){[rows[sel],rows[sel+1]]=[rows[sel+1],rows[sel]];sel++;dirty=true;render()}}).disabled=sel+1===rows.length;
-  button(controls,'Remove Entry',()=>{if(confirm('Remove “'+display(row)+'”? It will stay on the preview until you save.')){rows.splice(sel,1);sel=Math.min(sel,rows.length-1);dirty=true;render();}},'danger');
+  button(controls,'Remove Entry',()=>{if(confirm('Remove “'+display(row)+'”? It will stay on the public site until you publish.')){rows.splice(sel,1);sel=Math.min(sel,rows.length-1);dirty=true;render();}},'danger');
  }else add(shell,'p','No entries here yet. Choose Add New to start.').className='empty';
 }
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
