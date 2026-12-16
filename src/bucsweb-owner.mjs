@@ -68,6 +68,15 @@ function withScheduleCorrections(data){
   const replay=fallback.media?.find(m=>m.id==='morrison-wrestling-replay-2026');
   if(replay&&Array.isArray(out.media)&&!out.media.some(m=>m?.id===replay.id||m?.link===replay.link))out.media=[replay,...out.media];
  }
+ // Dec. 15 basketball: add verified result to existing owner-edited snapshots without replacing later corrections.
+ const chisholmBoys=out.games.find(g=>g?.id==='boys-basketball-2026-12-15-13'&&g.sport==='boys-basketball'&&g.date==='2026-12-15'&&g.title==='Tonkawa At Chisholm'&&g.place==='Away');
+ const chisholmRecap=fallback.articles?.find(a=>a.id==='bucs-chisholm-road-win-2026');
+ if(chisholmBoys&&['7:30 p.m. CT','7:30 p.m.','Final · W 57–46'].includes(chisholmBoys.time)){
+  out.games=out.games.map(g=>g===chisholmBoys?{...g,time:'Final · W 57–46',url:g.url||'https://skordle.com/scores/game/127923/tonkawa-at-chisholm-boys-basketball-dec-15-2026',sourceLabel:g.sourceLabel||'Skordle Game Log'}:g);
+  if(Array.isArray(out.scores)&&!out.scores.some(r=>r?.[0]==='Dec. 15, 2026'&&/boys basketball/i.test(r[1]||'')&&/chisholm/i.test(r[2]||'')))out.scores=[["Dec. 15, 2026","Boys Basketball · Away","Tonkawa 57, Chisholm 46"],...out.scores];
+  if(chisholmRecap&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===chisholmRecap.id))out.articles=[chisholmRecap,...out.articles];
+ }
+ out.games=out.games.map(g=>g?.id==='girls-basketball-2026-12-15-12'&&g.sport==='girls-basketball'&&g.date==='2026-12-15'&&g.title==='Tonkawa At Chisholm'&&g.place==='Away'&&['6:00 p.m. CT','6:00 p.m.'].includes(g.time)?{...g,time:'Result pending',url:g.url||'https://skordle.com/scores/game/141506/tonkawa-at-chisholm-girls-basketball-dec-15-2026',sourceLabel:g.sourceLabel||'Skordle Game Log'}:g);
  return out;
 }
 const articleTrash=doc=>Array.isArray(doc?.articleTrash)?doc.articleTrash:[];

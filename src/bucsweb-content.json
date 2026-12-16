@@ -1,6 +1,23 @@
 {
   "articles": [
     {
+      "id": "bucs-chisholm-road-win-2026",
+      "sport": "boys-basketball",
+      "tag": "Boys Basketball • Game Recap",
+      "title": "Buccaneers Knock Off Chisholm, 57–46",
+      "deck": "Tonkawa earns an 11-point road victory, reversing Friday’s loss to the Longhorns at Garber.",
+      "body": "The Tonkawa Buccaneers defeated Chisholm 57–46 on Tuesday, Dec. 15, in a varsity boys basketball game at Chisholm. Skordle reported the final score at 9:10 p.m. Central.\n\nThe 11-point road win came four days after Chisholm beat Tonkawa 86–40 in the semifinals of the NextEra Energy Resources Invitational at Garber. The Buccaneers also defeated Crescent 51–48 at home Monday, giving Tonkawa back-to-back victories.\n\n| Team | Final |\n| --- | --- |\n| Tonkawa | 57 |\n| Chisholm | 46 |\n\nIndividual scoring and a complete quarter-by-quarter box score were not available at publication.\n\n## Lady Bucs\nThe final score from Tuesday’s girls game at Chisholm has not yet been verified.\n\n[View The Boys’ Score And Game Log On Skordle](https://skordle.com/scores/game/127923/tonkawa-at-chisholm-boys-basketball-dec-15-2026)\n[Check The Girls’ Score On Skordle](https://skordle.com/scores/game/141506/tonkawa-at-chisholm-girls-basketball-dec-15-2026)",
+      "link": "#sport/boys-basketball/schedule",
+      "action": "View Boys Basketball Schedule",
+      "date": "2026-12-15",
+      "publishedTime": "21:23",
+      "tags": [
+        "basketball",
+        "boys-basketball",
+        "results"
+      ]
+    },
+    {
       "id": "morrison-wrestling-dual-2026",
       "sport": "wrestling",
       "tag": "Wrestling • Dual Recap",
@@ -552,24 +569,24 @@
       "sport": "girls-basketball",
       "date": "2026-12-15",
       "label": "Tue, Dec 15",
-      "time": "6:00 p.m. CT",
+      "time": "Result pending",
       "ts": "2026-12-15",
       "title": "Tonkawa At Chisholm",
       "place": "Away",
-      "url": null,
-      "sourceLabel": null,
+      "url": "https://skordle.com/scores/game/141506/tonkawa-at-chisholm-girls-basketball-dec-15-2026",
+      "sourceLabel": "Skordle Game Log",
       "id": "girls-basketball-2026-12-15-12"
     },
     {
       "sport": "boys-basketball",
       "date": "2026-12-15",
       "label": "Tue, Dec 15",
-      "time": "7:30 p.m. CT",
+      "time": "Final · W 57–46",
       "ts": "2026-12-15",
       "title": "Tonkawa At Chisholm",
       "place": "Away",
-      "url": null,
-      "sourceLabel": null,
+      "url": "https://skordle.com/scores/game/127923/tonkawa-at-chisholm-boys-basketball-dec-15-2026",
+      "sourceLabel": "Skordle Game Log",
       "id": "boys-basketball-2026-12-15-13"
     },
     {
@@ -1737,6 +1754,11 @@
     ]
   ],
   "scores": [
+    [
+      "Dec. 15, 2026",
+      "Boys Basketball · Away",
+      "Tonkawa 57, Chisholm 46"
+    ],
     [
       "Dec. 15, 2026",
       "Boys Wrestling · Home Dual",
