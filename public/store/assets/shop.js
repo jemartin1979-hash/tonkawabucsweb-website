@@ -12,17 +12,20 @@ window.addEventListener('beforeunload',e=>{if(paymentLocked){e.preventDefault();
 function entries(){return Object.entries(cart).map(([id,quantity])=>({id,quantity}))}
 function change(id,q){if(!byId.has(id)||paymentLocked)return;checkoutGeneration++;if(q<=0)delete cart[id];else cart[id]=Math.min(q,20);save();renderCart();$('checkout-panel').hidden=true;$('shop-status').textContent='';}
 function renderProducts(){
- const root=$('products');root.replaceChildren();const groups=listings(store);$('catalog-count').textContent=groups.length?groups.length+' products':'';
+ const root=$('products'), discRoot=$('disc-products');root.replaceChildren();discRoot?.replaceChildren();const groups=listings(store);$('catalog-count').textContent=groups.filter(g=>g[0].category!=='sports-disc').length+' products';
  if(!products.length){const empty=node('section','shop-empty');empty.append(node('h3','','No products available yet'),node('p','shop-muted','Our first products will appear here once the workshop collection is ready.'),Object.assign(node('a','btn primary','Contact Salt Fork Digital'),{href:'https://saltforkdigital.com/contact'}));root.append(empty);return;}
  for(const variants of groups){
   let p=variants[0];const card=node('article','shop-card card'),photo=node('div','shop-product-photo'),img=node('div','shop-product-image'),measure=node('div','shop-dimensions'),details=node('div','shop-card-body');
   img.setAttribute('role','img');photo.append(img,measure);
   const title=node('h3','',p.label||p.name),desc=node('p','shop-muted',p.description),price=node('div','shop-price');
-  price.append(node('strong','',money(p.price)));if(p.compareAt)price.append(node('s','shop-muted',money(p.compareAt)),node('span','shop-save','Save '+money(p.compareAt-p.price)));
+  
   function paint(){
-   img.replaceChildren();measure.replaceChildren();measure.className='shop-dimensions';img.className='shop-product-image image-'+p.image;img.setAttribute('aria-label',p.name+' — design rendering');desc.textContent=p.description;
+   img.replaceChildren();measure.replaceChildren();measure.className='shop-dimensions';img.className='shop-product-image image-'+p.image;img.setAttribute('aria-label',p.name+' — design rendering');desc.textContent=p.description;price.replaceChildren(node('strong','',money(p.price)));if(p.compareAt)price.append(node('s','shop-muted',money(p.compareAt)),node('span','shop-save','Save '+money(p.compareAt-p.price)));
    const sizeText=d=>d.width.toFixed(1)+'″ W × '+d.height.toFixed(1)+'″ H';
-   if(p.dimensions){
+   if(p.diameterMm){
+    measure.append(node('span','shop-dimension-width','Approx. '+p.diameterMm+' mm diameter'));
+    measure.setAttribute('aria-label','Approximate design diameter: '+p.diameterMm+' millimeters');
+   }else if(p.dimensions){
     measure.append(node('span','shop-dimension-width','↔ '+p.dimensions.width.toFixed(1)+'″ wide'),node('span','shop-dimension-height','↕ '+p.dimensions.height.toFixed(1)+'″ tall'));
     measure.setAttribute('aria-label','Approximate assembled dimensions: '+sizeText(p.dimensions));
    }else if(p.components){
@@ -39,13 +42,13 @@ function renderProducts(){
   }
   details.append(title,desc);
   if(variants.length>1){
-   const label=node('label','shop-variant-label','Flag design');
-   const select=node('select','shop-variant-select');select.dataset.cartAction='true';select.setAttribute('aria-label','Flag design for '+(p.label||p.name));
-   for(const option of variants){const item=node('option','',option.variant==='Classic'?'Classic (no football)':'Football');item.value=option.id;select.append(item);}
+   const label=node('label','shop-variant-label','Choose sport');
+   const select=node('select','shop-variant-select');select.dataset.cartAction='true';select.setAttribute('aria-label','Choose sport for '+(p.label||p.name));
+   for(const option of variants){const item=node('option','',option.variant);item.value=option.id;select.append(item);}
    select.addEventListener('change',()=>{p=byId.get(select.value);paint();});label.append(select);details.append(label);
   }
   const add=action('Add to cart',()=>{if(paymentLocked)return;change(p.id,(cart[p.id]||0)+1);$('shop-status').textContent=p.name+' added to cart';$('cart-open').setAttribute('aria-label','Cart, '+Object.values(cart).reduce((a,b)=>a+b,0)+' items');});add.dataset.cartAction='true';add.disabled=paymentLocked;
-  details.append(price,node('p','shop-image-note','Design preview · Approx. assembled dimensions · Made to order'),add);paint();card.append(photo,details);root.append(card);
+  details.append(price,node('p','shop-image-note',p.fulfillment==='prototype'?'Concept preview · Fit and final production cost pending tests':'Design preview · Approx. assembled dimensions · Made to order'),add);paint();card.append(photo,details);(p.category==='sports-disc'&&discRoot?discRoot:root).append(card);
  }
 }
 function renderCart(){

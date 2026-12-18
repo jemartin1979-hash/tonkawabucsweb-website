@@ -60,3 +60,19 @@
 .shop-dimension-height{position:absolute;right:.38rem;top:.38rem;white-space:nowrap}
 .shop-dimension-bundle{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:.18rem;padding:.38rem}
 .shop-dimension-bundle .shop-dimension-summary{font-size:.66rem;padding:.12rem .3rem}
+
+/* Interchangeable sport accessory collection */
+.shop-sports-section{margin-top:2.2rem;padding-top:1.4rem;border-top:1px solid var(--shop-border)}
+.shop-sports-section .shop-products{grid-template-columns:repeat(2,minmax(0,1fr))}
+.shop-sports-section .shop-product-image{background-size:contain;background-position:center;background-color:#ddd7cf;aspect-ratio:1.35;filter:none}
+.shop-prototype-note{margin-top:.85rem;font-size:.82rem}
+.shop-product-image.image-disc-football{background-image:url("disc-football.webp")}
+.shop-product-image.image-disc-baseball{background-image:url("disc-baseball.webp")}
+.shop-product-image.image-disc-softball{background-image:url("disc-softball.webp")}
+.shop-product-image.image-disc-basketball{background-image:url("disc-basketball.webp")}
+.shop-product-image.image-disc-cheer{background-image:url("disc-cheer.webp")}
+.shop-product-image.image-disc-wrestling{background-image:url("disc-wrestling.webp")}
+.shop-product-image.image-disc-track{background-image:url("disc-track.webp")}
+.shop-product-image.image-disc-soccer{background-image:url("disc-soccer.webp")}
+.shop-product-image.image-disc-pack{background-image:url("disc-pack.webp")}
+@media(max-width:465px){.shop-sports-section .shop-products{grid-template-columns:1fr}}
