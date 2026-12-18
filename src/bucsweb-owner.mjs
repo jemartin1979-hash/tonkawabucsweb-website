@@ -77,6 +77,16 @@ function withScheduleCorrections(data){
   if(chisholmRecap&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===chisholmRecap.id))out.articles=[chisholmRecap,...out.articles];
  }
  out.games=out.games.map(g=>g?.id==='girls-basketball-2026-12-15-12'&&g.sport==='girls-basketball'&&g.date==='2026-12-15'&&g.title==='Tonkawa At Chisholm'&&g.place==='Away'&&['6:00 p.m. CT','6:00 p.m.'].includes(g.time)?{...g,time:'Result pending',url:g.url||'https://skordle.com/scores/game/141506/tonkawa-at-chisholm-girls-basketball-dec-15-2026',sourceLabel:g.sourceLabel||'Skordle Game Log'}:g);
+ // Add the published Cleveland recap and results without replacing owner edits.
+ const cleveland=fallback.articles?.find(a=>a.id==='cleveland-classic-girls-wrestling-2026');
+ if(cleveland&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===cleveland.id||(a?.date==='2026-12-17'&&/wrestling/i.test(a?.sport||'')&&/cleveland classic/i.test((a?.title||'')+' '+(a?.body||'')))))out.articles=[cleveland,...out.articles];
+ const clevelandResult=fallback.girlsWrestling?.find(r=>r?.[0]==='2026-12-17'&&/cleveland classic/i.test(r?.[1]||''));
+ const isCleveland=r=>r?.[0]==='2026-12-17'&&/cleveland|joe cole/i.test(r?.[1]||'');
+ if(clevelandResult&&Array.isArray(out.girlsWrestling)){
+  out.girlsWrestling=out.girlsWrestling.some(isCleveland)?out.girlsWrestling.map(r=>isCleveland(r)&&!/^final\b/i.test(r[2]||'')?[r[0],r[1],clevelandResult[2],r[3]||clevelandResult[3],...r.slice(4)]:r):[clevelandResult,...out.girlsWrestling];
+ }
+ const clevelandScore=fallback.scores?.find(r=>r?.[0]==='Dec. 17, 2026'&&r?.[1]==='Girls Wrestling · Cleveland Classic');
+ if(clevelandScore&&Array.isArray(out.scores)&&!out.scores.some(r=>r?.[0]===clevelandScore[0]&&/girls wrestling/i.test(r?.[1]||'')&&/cleveland|joe cole/i.test((r?.[1]||'')+' '+(r?.[2]||''))))out.scores=[clevelandScore,...out.scores];
  return out;
 }
 const articleTrash=doc=>Array.isArray(doc?.articleTrash)?doc.articleTrash:[];

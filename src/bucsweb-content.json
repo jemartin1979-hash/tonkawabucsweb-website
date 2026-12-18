@@ -1,6 +1,24 @@
 {
   "articles": [
     {
+      "id": "cleveland-classic-girls-wrestling-2026",
+      "sport": "wrestling",
+      "tag": "Girls Wrestling • Tournament Recap",
+      "title": "Wilde Wins 138-Pound Title At Cleveland Classic",
+      "deck": "Tonkawa finished sixth in junior high and eighth in high school at the Joe Cole / Cleveland Classic.",
+      "body": "CLEVELAND, Okla. — Tonkawa’s Kendalynn Wilde won the junior high 138-pound title Thursday, Dec. 17, at the Joe Cole / Cleveland Classic, recording three pins on her way to first place.\n\nTonkawa finished sixth in the junior high division with 61.5 points. At 89 pounds, Katie Case placed third and Evelynn Freeman took fourth.\n\nAddilynn Mae Owen led Tonkawa’s high school wrestlers with a runner-up finish at 120 pounds. She pinned three opponents to reach the final, including a 43-second fall in the quarterfinals. Addilynn Brooks placed third at 110 pounds, and Payten Garcia finished fourth at 100.\n\nThe Lady Bucs placed eighth in the high school standings with 41 points. Tonkawa was seventh in the combined standings with 102.5 points.\n\n## Tonkawa Placers\n\n| Division | Wrestler | Weight | Finish |\n| --- | --- | --- | --- |\n| Junior High | Kendalynn Wilde | 138 lb. | 1st |\n| Junior High | Katie Case | 89 lb. | 3rd |\n| Junior High | Evelynn Freeman | 89 lb. | 4th |\n| High School | Addilynn Mae Owen | 120 lb. | 2nd |\n| High School | Addilynn Brooks | 110 lb. | 3rd |\n| High School | Payten Garcia | 100 lb. | 4th |\n\n[Official Placements](https://www.flowrestling.org/events/16554232-joe-cole-cleveland-classic-hsjh-girls/results?tab=placers)\n\n[Final Team Standings](https://www.flowrestling.org/events/16554232-joe-cole-cleveland-classic-hsjh-girls/team-scores)",
+      "link": "#sport/wrestling/schedule",
+      "action": "View The Wrestling Schedule",
+      "date": "2026-12-17",
+      "publishedTime": "18:10",
+      "tags": [
+        "wrestling",
+        "girls-wrestling",
+        "tournament",
+        "results"
+      ]
+    },
+    {
       "id": "bucs-chisholm-road-win-2026",
       "sport": "boys-basketball",
       "tag": "Boys Basketball • Game Recap",
@@ -1747,6 +1765,12 @@
   ],
   "girlsWrestling": [
     [
+      "2026-12-17",
+      "Joe Cole / Cleveland Classic",
+      "Final · HS 8th (41 pts); JH 6th (61.5 pts)",
+      "Cleveland"
+    ],
+    [
       "2027-02-02",
       "Hennessey",
       "6:00 p.m. CT",
@@ -1754,6 +1778,11 @@
     ]
   ],
   "scores": [
+    [
+      "Dec. 17, 2026",
+      "Girls Wrestling · Cleveland Classic",
+      "High School: 8th (41 pts); Junior High: 6th (61.5 pts)"
+    ],
     [
       "Dec. 15, 2026",
       "Boys Basketball · Away",
