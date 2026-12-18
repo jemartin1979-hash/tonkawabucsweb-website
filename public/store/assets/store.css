@@ -1,0 +1,62 @@
+/* Store-specific components. Brand tokens and site navigation are inherited from the original sites. */
+[hidden]{display:none!important}
+.shop-layout{padding-top:clamp(24px,4vw,48px);padding-bottom:4rem;min-height:62vh}
+.shop-creative{--shop-accent:var(--gold);--shop-ink:var(--ivory);--shop-muted:var(--sage);--shop-panel:var(--forest2);--shop-border:#c7a47742}
+.shop-bucs{--shop-accent:var(--orange);--shop-ink:var(--ink);--shop-muted:var(--muted);--shop-panel:var(--panel);--shop-border:var(--line)}
+.shop-creative .shop-intro{padding:2rem 0 2.5rem;border-bottom:1px solid var(--shop-border);margin-bottom:1rem}
+.shop-creative .shop-intro h1{font-size:clamp(2.8rem,5.3vw,4.5rem);margin:.65rem 0 1rem}
+.shop-intro p:last-child{color:var(--shop-muted);margin:0}
+.shop-toolbar{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin:1.65rem 0 1rem}
+.shop-toolbar h2{margin:0 0 .2rem}
+.shop-muted{color:var(--shop-muted);margin:.2rem 0}
+.shop-toolbar .shop-muted{font-size:.88rem}
+.shop-cart-btn{display:inline-flex;align-items:center;gap:.6rem;white-space:nowrap}
+.shop-cart-btn span{display:grid;place-items:center;border:1px solid currentColor;border-radius:999px;min-width:1.7rem;height:1.7rem;padding:0 .3rem}
+.shop-products{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;align-items:stretch}
+.shop-card{min-width:0;display:flex;flex-direction:column;background:var(--shop-panel);border:1px solid var(--shop-border);border-radius:.65rem;overflow:hidden;padding:0!important}
+.shop-product-image{background-image:url("plaques.webp");background-color:#555;aspect-ratio:1.12;display:block;background-repeat:no-repeat;background-size:300% auto;background-position:center}
+/* Boost the original plaque render on BucsWeb without redrawing its product details. */
+.shop-bucs .shop-product-image{filter:saturate(1.95) contrast(1.14) brightness(1.05)}
+.image-left{background-position:left center}.image-right{background-position:right center}.image-middle{background-position:center center}
+.image-all{background-size:contain;background-position:center center}
+.shop-card-body{flex:1;display:flex;flex-direction:column;padding:1rem}
+.shop-card-body h3{font-size:1.2rem;line-height:1.22;margin:.15rem 0 .5rem}
+.shop-card-body p{font-size:.9rem;margin:0 0 .8rem}
+.shop-price{display:flex;align-items:baseline;flex-wrap:wrap;gap:.5rem;margin-top:auto}
+.shop-price strong{font-size:1.55rem;letter-spacing:-.04em;color:var(--shop-accent);font-variant-numeric:tabular-nums}
+.shop-save{font-size:.8rem;color:var(--shop-accent)}
+.shop-card-body .shop-image-note{font-size:.75rem;color:var(--shop-muted);margin:.3rem 0 .8rem}
+.shop-card-body button{width:100%;margin-top:.1rem}
+.shop-empty{grid-column:1/-1;border:1px solid var(--shop-border);background:var(--shop-panel);padding:clamp(1.5rem,4vw,3rem);text-align:center;border-radius:6px}
+.shop-empty p{margin:.2rem auto 1.5rem}
+.shop-cart{margin-top:2rem;padding:clamp(1rem,3vw,1.5rem);border:1px solid var(--shop-border);background:var(--shop-panel);border-radius:.6rem;scroll-margin-top:7rem}
+.shop-cart-head,.shop-total{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.shop-cart-head h2{margin:0}.cart-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:1rem;align-items:center;padding:.9rem 0;border-bottom:1px solid var(--shop-border)}
+.cart-line small{display:block}.quantity{display:flex;align-items:center;gap:.6rem}.qty-btn{min-width:2rem;padding:.25rem .45rem;border:1px solid var(--shop-border);border-radius:.3rem}
+.shop-total{margin-top:1.25rem;font-size:1.1rem;font-variant-numeric:tabular-nums}.shop-cart button:disabled{opacity:.45;cursor:not-allowed}
+#checkout-panel{margin-top:1rem;border-top:1px solid var(--shop-border);padding-top:1rem;display:grid;gap:.75rem;justify-items:start}
+.shop-preview-note{font-size:.8rem;border-top:1px solid var(--shop-border);padding-top:1rem;margin-top:2rem;color:var(--shop-muted)}
+.shop-creative button.btn{background:var(--gold);color:var(--forest);cursor:pointer}
+.shop-creative button.secondary{background:transparent;color:var(--ivory);border:1px solid var(--shop-border)}
+@media(max-width:850px){.shop-products{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:465px){.shop-products{grid-template-columns:1fr}.cart-line{grid-template-columns:1fr auto;gap:.5rem}.cart-line>strong{grid-column:2}.quantity{grid-row:2;grid-column:1}.shop-toolbar{align-items:center}.shop-creative .wrap{width:calc(100% - 32px)}}
+.sandbox-section{display:grid;gap:.75rem;width:100%;max-width:36rem;border-top:1px solid var(--shop-border);padding-top:1rem}
+.sandbox-card{background:white;border-radius:6px;padding:12px;min-height:56px;color:#111}
+
+/* Flag variants share one listing but have separate inventory identifiers. */
+.shop-variant-label{display:grid;gap:.35rem;margin:.2rem 0 .8rem;font-size:.85rem;font-weight:700}
+.shop-variant-select{width:100%;padding:.55rem .65rem;background:var(--shop-panel);color:var(--shop-ink);border:1px solid var(--shop-border);border-radius:.3rem;font:inherit}
+.shop-product-image.image-classic{background-image:url("classic-flag.webp");background-size:contain;background-color:#555;background-position:center}
+.shop-product-image.image-all-classic{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background-image:none;background-color:#555;align-items:stretch}
+.bundle-part{background-image:url("plaques.webp");background-repeat:no-repeat;background-size:300% auto;background-position:center;min-width:0}
+.bundle-part.image-right{background-position:right center}.bundle-part.image-middle{background-position:center center}
+.bundle-part.image-classic{background-image:url("classic-flag.webp");background-size:contain;background-position:center}
+
+/* Dimensions are based on the assembled CAD rather than the preview image perspective. */
+.shop-product-photo{position:relative;isolation:isolate}
+.shop-dimensions{position:absolute;inset:0;pointer-events:none;z-index:2;color:#fff;font-size:clamp(.68rem,1.8vw,.85rem);font-weight:750;line-height:1.25;font-variant-numeric:tabular-nums}
+.shop-dimensions span{background:#111e;border:1px solid #ffffff55;border-radius:5px;text-shadow:0 1px 2px #000;padding:.28rem .4rem;box-shadow:0 1px 4px #0005}
+.shop-dimension-width{position:absolute;bottom:.38rem;left:50%;transform:translateX(-50%);white-space:nowrap}
+.shop-dimension-height{position:absolute;right:.38rem;top:.38rem;white-space:nowrap}
+.shop-dimension-bundle{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:.18rem;padding:.38rem}
+.shop-dimension-bundle .shop-dimension-summary{font-size:.66rem;padding:.12rem .3rem}
