@@ -82,6 +82,9 @@ function withScheduleCorrections(data){
  if(clevelandFriday&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===clevelandFriday.id))out.articles=[clevelandFriday,...out.articles];
  const clevelandFridayRow=fallback.boysWrestling?.find(r=>r?.[0]==='2026-12-18'&&r?.[1]==='Joe Cole / Cleveland Tournament');
  if(clevelandFridayRow&&Array.isArray(out.boysWrestling))out.boysWrestling=out.boysWrestling.map(r=>r?.[0]===clevelandFridayRow[0]&&r?.[1]===clevelandFridayRow[1]&&['10:00 a.m. CT','10:00 a.m.'].includes(r[2])?[r[0],r[1],clevelandFridayRow[2],...r.slice(3)]:r);
+ // Surface the Saturday preview on existing owner-edited snapshots without overwriting edits.
+ const clevelandSaturdayPreview=fallback.articles?.find(a=>a.id==='cleveland-classic-boys-saturday-preview-2026');
+ if(clevelandSaturdayPreview&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===clevelandSaturdayPreview.id))out.articles=[clevelandSaturdayPreview,...out.articles];
  // Add the published Cleveland recap and results without replacing owner edits.
  const cleveland=fallback.articles?.find(a=>a.id==='cleveland-classic-girls-wrestling-2026');
  if(cleveland&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===cleveland.id||(a?.date==='2026-12-17'&&/wrestling/i.test(a?.sport||'')&&/cleveland classic/i.test((a?.title||'')+' '+(a?.body||'')))))out.articles=[cleveland,...out.articles];
