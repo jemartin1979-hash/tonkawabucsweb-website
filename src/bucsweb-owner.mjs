@@ -95,6 +95,9 @@ function withScheduleCorrections(data){
  }
  const clevelandScore=fallback.scores?.find(r=>r?.[0]==='Dec. 17, 2026'&&r?.[1]==='Girls Wrestling · Cleveland Classic');
  if(clevelandScore&&Array.isArray(out.scores)&&!out.scores.some(r=>r?.[0]===clevelandScore[0]&&/girls wrestling/i.test(r?.[1]||'')&&/cleveland|joe cole/i.test((r?.[1]||'')+' '+(r?.[2]||''))))out.scores=[clevelandScore,...out.scores];
+ // Surface the new fastpitch classification report while preserving editor changes.
+ const fastpitch2027=fallback.articles?.find(a=>a.id==='ossaa-fastpitch-classification-expansion-2027');
+ if(fastpitch2027&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===fastpitch2027.id))out.articles=[fastpitch2027,...out.articles];
  return out;
 }
 const articleTrash=doc=>Array.isArray(doc?.articleTrash)?doc.articleTrash:[];
