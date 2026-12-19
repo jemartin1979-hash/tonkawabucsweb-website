@@ -169,8 +169,73 @@ function validate(data){
  if(Object.keys(data).some(k=>!Object.hasOwn(sheetFields,k)))return 'Unknown content section.';
  return '';
 }
+const PUBLIC_ORIGIN='https://tonkawabucsweb.com';
+const shareSportKind=a=>{
+ const matches=s=>String(a.sport||'').includes(s);
+ const tagged=s=>(a.tags||[]).some(t=>t===s||t.endsWith('-'+s));
+ return matches('basketball')?'basketball':matches('wrestling')?'wrestling':matches('football')?'football':tagged('wrestling')?'wrestling':tagged('basketball')?'basketball':tagged('football')?'football':'community';
+};
+const shareDefaults={
+ wrestling:['/media/share-wrestling.jpg','/media/tonkawa-wrestling-mat.webp','Tonkawa wrestling mat'],
+ basketball:['/media/share-basketball.jpg','/media/tonkawa-basketball-court.webp','Tonkawa basketball court'],
+ football:['/media/share-football.jpg','/media/tonkawa-football-field.webp','Buccaneer Field'],
+ community:['/share-live.png','/share-live.png','Tonkawa BucsWeb']
+};
+const escapeMeta=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plainMeta=v=>String(v??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+function coverUrl(a){
+ for(const value of [a.coverPhoto,a.coverSource,a.coverPortrait]){
+  if(typeof value!=='string'||!value||!validCreditPhoto(value))continue;
+  try{const url=new URL(value,PUBLIC_ORIGIN);if(url.protocol==='https:'&&!url.username&&!url.password)return url.href;}catch{}
+ }
+ return '';
+}
+function articlePreview(a){
+ const kind=shareSportKind(a),[jpg,original,defaultAlt]=shareDefaults[kind];
+ const cover=coverUrl(a);
+ return {id:a.id,title:plainMeta(a.title),description:plainMeta(a.deck||a.headline||a.title).slice(0,300),cover,coverAlt:plainMeta(a.coverAlt||a.title),jpg,original,defaultAlt};
+}
+async function articlePage(req,env,id){
+ if(!noWrite.includes(req.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+ if(!slug(id))return new Response('Article not found.',{status:404});
+ // Read only the currently published article from the same data used by content.js.
+ const metaResponse=await env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch(new Request(new URL(ROUTES+'article-preview/'+id,req.url)));
+ if(metaResponse.status===404)return new Response('Article not found.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8','X-Robots-Tag':'noindex'}});
+ if(!metaResponse.ok)return new Response('Article temporarily unavailable.',{status:503});
+ const a=await metaResponse.json();
+ let image=a.cover,alt=a.coverAlt,width='',height='',imageType='';
+ if(!image){
+  const jpg=await env.ASSETS.fetch(new Request(new URL(a.jpg,req.url),{method:'HEAD'}));
+  const useJpg=jpg.ok&&/^image\//.test(jpg.headers.get('Content-Type')||'');
+  image=PUBLIC_ORIGIN+(useJpg?a.jpg:a.original);alt=a.defaultAlt;
+  if(useJpg){width='1200';height='630';imageType=a.jpg.endsWith('.png')?'image/png':'image/jpeg';}
+ }
+ const canonical=PUBLIC_ORIGIN+'/story/'+id;
+ const meta=(name,value,property=true)=>'<meta '+(property?'property':'name')+'="'+name+'" content="'+escapeMeta(value)+'">';
+ const head=[
+  '<title>'+escapeMeta(a.title)+' | Tonkawa BucsWeb</title>',
+  meta('description',a.description,false),
+  '<link rel="canonical" href="'+canonical+'">',
+  meta('og:type','article'),meta('og:site_name','Tonkawa BucsWeb'),meta('og:title',a.title),
+  meta('og:description',a.description),meta('og:url',canonical),meta('og:image',image),meta('og:image:alt',alt),
+  ...(imageType?[meta('og:image:type',imageType)]:[]),
+  ...(width?[meta('og:image:width',width),meta('og:image:height',height)]:[]),
+  meta('twitter:card','summary_large_image',false),meta('twitter:title',a.title,false),meta('twitter:description',a.description,false),meta('twitter:image',image,false),meta('twitter:image:alt',alt,false)
+ ].join('\n')+'\n';
+ const asset=await env.ASSETS.fetch(new Request(new URL('/',req.url)));
+ if(!asset.ok)return new Response('Article temporarily unavailable.',{status:503});
+ const html=await asset.text();
+ const page=html.replace(/<title>[\s\S]*?(?=<link rel="icon")/,()=>head);
+ return new Response(req.method==='HEAD'?null:page,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+}
+
 export default {async fetch(req,env){
  const u=new URL(req.url), p=u.pathname;
+ if(p.startsWith('/story/')){
+  if(!['tonkawabucsweb.com','www.tonkawabucsweb.com','localhost','127.0.0.1'].includes(u.hostname))return fail('Not found.',404);
+  const id=p.slice('/story/'.length);
+  try{return await articlePage(req,env,id);}catch(e){console.error('BucsWeb article unavailable:',e?.name);return new Response('Article temporarily unavailable.',{status:503});}
+ }
  if(!(p.startsWith(ROUTES)||['/admin','/admin/','/admin.html','/bucsweb-editor','/bucsweb-editor.html'].includes(p)))return env.ASSETS.fetch(req);
  if(u.hostname!=='tonkawabucsweb.com'&&u.hostname!=='www.tonkawabucsweb.com'&&u.hostname!=='localhost'&&u.hostname!=='127.0.0.1')return fail('Not found.',404);
  if(p===ROUTES+'photo/'+CRESCENT_PHOTO_ID&&noWrite.includes(req.method)){
@@ -197,6 +262,12 @@ export class BucsWebEditor {
  async fetch(req){
   const now=Date.now(),url=new URL(req.url),action=url.pathname.slice(ROUTES.length);
   if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,articles:site.data.articles.map(({coverFrames,...article})=>article),deletedArticleIds:site.articleTrash.map(a=>a.id)});}
+  if(req.method==='GET'&&action.startsWith('article-preview/')){
+   const id=action.slice('article-preview/'.length);
+   if(!slug(id))return fail('Article not found.',404);
+   const article=editorView(await this.db.get('site')).data.articles.find(a=>a.id===id);
+   return article?json(articlePreview(article)):fail('Article not found.',404);
+  }
   const account=await this.db.get('owner');
   const sessionId=(req.headers.get('Cookie')??'').match(/(?:^|;\s*)__Host-bucsweb=([a-f0-9]{64})(?:;|$)/)?.[1];
   const sessionKey=sessionId?'session:'+await digest(sessionId):'';

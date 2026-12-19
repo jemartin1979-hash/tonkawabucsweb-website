@@ -201,6 +201,15 @@ body.homepage{background:#f7f7f5;color:#171717}
 #main-nav .drop a:hover,#main-nav .drop a:focus-visible,#main-nav .drop a[aria-current=page]{color:#ffc095;background:#3a2b23}
 #main-nav .drop a:focus-visible{outline:2px solid #ff9e5c;outline-offset:-2px}
 #main-nav .drop .sportgroup{color:#c9bcb0}
+
+.story-share{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .5rem;margin:.95rem 0 1.2rem;padding:.75rem 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.story-share-label{font-weight:750;color:var(--muted);font-size:.86rem;margin-right:.15rem}
+.story-share a,.story-share button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:.42rem .72rem;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font-size:.85rem;font-weight:700;line-height:1.2;cursor:pointer;text-decoration:none}
+.story-share a:hover,.story-share button:hover{border-color:var(--orange);color:var(--orange)}
+.story-share a[data-share-link="facebook"]{background:#1c57a8;border-color:#3979ca;color:#fff}
+.story-share-status:not(:empty){flex-basis:100%;color:var(--muted);font-size:.85rem}
+.story-share-copy{flex-basis:100%;min-width:0;padding:.45rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:5px}
+.story-share-copy[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -577,6 +586,40 @@ function storyButtons(s){
  });
  return buttons.length?'<div class="actions story-buttons">'+buttons.join('')+'</div>':'';
 }
+const storyShareUrl=s=>'https://tonkawabucsweb.com/story/'+encodeURIComponent(s.id);
+function storyShareMarkup(s){
+ if(!s.id||s.id==='draft'||!/^[a-z0-9][a-z0-9-]{0,79}$/.test(s.id))return '';
+ const decode=document.createElement('textarea');decode.innerHTML=s.title;const title=decode.value;
+ const url=storyShareUrl(s),enc=encodeURIComponent,message=enc(title+'\n'+url);
+ const link=(kind,label,href,external=false)=>'<a data-share-link="'+kind+'" href="'+escapeHTML(href)+'"'+(external?' target="_blank" rel="noopener noreferrer"':'')+'>'+label+'</a>';
+ const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+ return '<section class="story-share" aria-label="Share this article"><span class="story-share-label">Share:</span>'+
+ link('facebook','Facebook','https://www.facebook.com/sharer/sharer.php?u='+enc(url),true)+
+ link('x','X','https://twitter.com/intent/tweet?url='+enc(url)+'&text='+enc(title),true)+
+ link('whatsapp','WhatsApp','https://wa.me/?text='+message,true)+
+ link('email','Email','mailto:?subject='+enc(title)+'&body='+message)+
+ link('sms','Text','sms:'+(ios?'&':'?')+'body='+message)+
+ '<button type="button" data-share-action="more" title="Use your device’s share menu for Messenger, Instagram and other apps">More apps (Messenger, Instagram)</button>'+
+ '<button type="button" data-share-action="copy">Copy link</button>'+
+ '<span class="story-share-status" role="status" aria-live="polite"></span><input class="story-share-copy" aria-label="Article link" readonly hidden value="'+escapeHTML(url)+'"></section>';
+}
+function wireStorySharing(s){
+ const section=v.querySelector('.story-share');if(!section)return;
+ const url=storyShareUrl(s),title=v.querySelector('h1')?.textContent||s.title;
+ const status=section.querySelector('.story-share-status'),input=section.querySelector('.story-share-copy');
+ async function copy(message){
+  try{await navigator.clipboard.writeText(url);input.hidden=true;status.textContent=message;}
+  catch{input.hidden=false;input.focus();input.select();status.textContent='Select and copy the article link, then paste it into the app of your choice.';}
+ }
+ section.querySelector('[data-share-action="copy"]').onclick=()=>copy('Article link copied.');
+ section.querySelector('[data-share-action="more"]').onclick=async()=>{
+  if(typeof navigator.share==='function'){
+   try{await navigator.share({title,url});return;}catch(e){if(e?.name==='AbortError')return;}
+  }
+  await copy('Article link copied. Paste it into Messenger, Instagram or another app.');
+ };
+}
+
 const storyMarkup=s=>{
  const htmlMode=s.bodyFormat==='html';
  const feature=!htmlMode&&s.body.includes('[season-poster]'), chunks=s.body.split(/\n\s*\n|\n(?=## )/);
@@ -586,7 +629,7 @@ const storyMarkup=s=>{
   if(c.startsWith('## ')){const lines=c.split('\n'), heading=lines.shift().slice(3);return '<h2>'+escapeHTML(heading)+'</h2>'+lines.filter(Boolean).map(p=>bodyLine(p,s)).join('')}
   return c.split('\n').filter(Boolean).map(p=>bodyLine(p,s)).join('');
  }).join('');
- return intro(s.tag,s.title,s.deck)+(s.date?'<p class="story-date">By Tonkawa BucsWeb · '+storyDate(s)+'</p>':'')+tagLinks(storyTags(s))+ '<article class="card score-feature'+(feature?' feature-article':'')+'">'+(feature?'<nav class="story-anchor-nav" aria-label="In This Story"><button type="button" data-story-jump="season-chart">Scoring Chart</button><button type="button" data-story-jump="season-results">Full Results</button></nav>':'')+(s.headline?'<h2>'+escapeHTML(s.headline)+'</h2>':'')+storyCover(s)+body +storyButtons(s)+'</article>';
+ return intro(s.tag,s.title,s.deck)+(s.date?'<p class="story-date">By Tonkawa BucsWeb · '+storyDate(s)+'</p>':'')+tagLinks(storyTags(s))+storyShareMarkup(s)+ '<article class="card score-feature'+(feature?' feature-article':'')+'">'+(feature?'<nav class="story-anchor-nav" aria-label="In This Story"><button type="button" data-story-jump="season-chart">Scoring Chart</button><button type="button" data-story-jump="season-results">Full Results</button></nav>':'')+(s.headline?'<h2>'+escapeHTML(s.headline)+'</h2>':'')+storyCover(s)+body +storyButtons(s)+'</article>';
 };
 const sportCard=([id,name])=>'<a class="card sport" href="#sport/'+id+'"><h3>'+name+'</h3><small>Open Sport Coverage →</small></a>';
 const game=e=>'<div class="game"><time datetime="'+e.ts+'">'+localTime(e.time)+'</time><div><strong>'+e.title+'</strong><small>'+sports[e.sport]+'</small></div></div>';
@@ -818,7 +861,7 @@ let externalTrigger=null;
 function decorateExternalLinks(){
  const own=['tonkawabucsweb.com','www.tonkawabucsweb.com',location.hostname];
  for(const a of document.querySelectorAll('a[href]')){
-  if(a.id==='external-continue'||a.dataset.externalDestination||a.hasAttribute('download'))continue;
+  if(a.id==='external-continue'||a.dataset.externalDestination||a.hasAttribute('download')||a.hasAttribute('data-share-link'))continue;
   let u;try{u=new URL(a.getAttribute('href'),location.href);}catch{continue;}
   if(!['http:','https:'].includes(u.protocol)||own.includes(u.hostname))continue;
   a.dataset.externalDestination=u.href;
@@ -838,6 +881,11 @@ document.addEventListener('click',e=>{
 document.getElementById('external-continue').addEventListener('click',()=>externalDialog.close());
 
 
+function routeHash(){
+ if(location.hash&&location.hash!=='#content')return location.hash;
+ const match=location.pathname.match(/^\/story\/([a-z0-9][a-z0-9-]{0,79})$/);
+ return match?'#story/'+match[1]:(location.hash||'#home');
+}
 let ownerCheck=null,ownerUIRevision=0;
 function checkArticleOwner(){
  if(!ownerCheck)ownerCheck=fetch('/api/bucsweb/session',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>v?.signedIn===true).catch(()=>false).finally(()=>{ownerCheck=null;});
@@ -872,9 +920,9 @@ function clearArticlePencils(){
 }
 function refreshArticleOwnerUI(){
  if(document.body.classList.contains('draft-article-preview'))return;
- const revision=++ownerUIRevision,expected=location.hash;
+ const revision=++ownerUIRevision,expected=routeHash();
  void checkArticleOwner().then(signed=>{
-  if(revision!==ownerUIRevision||location.hash!==expected)return;
+  if(revision!==ownerUIRevision||routeHash()!==expected)return;
   document.getElementById('site-sign-in').textContent=signed?'Website Editor':'Sign In';
   if(!signed){clearArticlePencils();v.querySelector('[aria-label="Owner article controls"]')?.remove();return}
   decorateArticlePencils();
@@ -905,10 +953,18 @@ function wireArticleOwner(st){
 }
 
 function show(move=true){
- const raw=location.hash.slice(1)||'home';
+ const raw=routeHash().slice(1)||'home';
  if(raw==='content')return;
  const slash=raw.indexOf('/'),key=slash<0?raw:raw.slice(0,slash),arg=slash<0?'':parse(raw.slice(slash+1));
  const st=stories.find(s=>s.id===arg);
+ // Use a crawler-readable URL when viewing an article, but retain the hash router elsewhere.
+ if(key==='story'&&st){
+  const path='/story/'+encodeURIComponent(st.id);
+  if(location.pathname!==path||(location.hash&&location.hash!=='#content'))history.replaceState(null,'',path);
+ }else if(location.pathname.startsWith('/story/')&&location.hash&&location.hash!=='#content'){
+  history.replaceState(null,'','/'+location.hash);
+ }
+ document.querySelector('link[rel="canonical"]')?.setAttribute('href',key==='story'&&st?storyShareUrl(st):'https://tonkawabucsweb.com/');
  const custom=cms?.pages?.find(p=>p.id===arg);
  const views={
  home, sports:()=>intro('Tonkawa Athletics','All Sports','Find schedules and coverage by sport.')+browseGroups.map(([name,list])=>'<section><div class="sec-head"><h2>'+name+'</h2></div>'+grid(list.map(sportCard))+'</section>').join(''),
@@ -935,7 +991,7 @@ function show(move=true){
   for(const id of ['filter-sport','filter-date'])document.getElementById(id).addEventListener('change',filter);
   document.getElementById('reset-filter').addEventListener('click',()=>{document.getElementById('filter-sport').value='';document.getElementById('filter-date').value='';filter();});filter();
  }
- if(key==='story'){for(const jump of document.querySelectorAll('[data-story-jump]'))jump.addEventListener('click',()=>document.getElementById(jump.dataset.storyJump)?.scrollIntoView({behavior:'smooth'}));}
+ if(key==='story'){if(st)wireStorySharing(st);for(const jump of document.querySelectorAll('[data-story-jump]'))jump.addEventListener('click',()=>document.getElementById(jump.dataset.storyJump)?.scrollIntoView({behavior:'smooth'}));}
  if(key==='brackets'&&!cms?.brackets){
    const url=BRACKET;
    document.getElementById('bracket-image').src=url;
@@ -959,7 +1015,14 @@ function closeMobileMenu(){navFrame.classList.remove('is-open');navToggle.setAtt
 navToggle.addEventListener('click',()=>navToggle.setAttribute('aria-expanded',String(navFrame.classList.toggle('is-open'))));
 document.getElementById('main-nav').addEventListener('click',e=>{if(e.target.closest('a'))closeMobileMenu();});
 navFrame.addEventListener('keydown',e=>{if(e.key==='Escape'&&navFrame.classList.contains('is-open')){closeMobileMenu();navToggle.focus();}});
-window.addEventListener('hashchange',()=>{closeMobileMenu();show();});
+let renderedLocation='';
+function routeChanged(){
+ if(location.hash==='#content')return;
+ if(renderedLocation===location.href)return;
+ closeMobileMenu();show();renderedLocation=location.href;
+}
+window.addEventListener('hashchange',routeChanged);
+window.addEventListener('popstate',routeChanged);
 
 function previewLink(raw){
  if(typeof raw!=='string'||!raw||raw.length>1500||/[\s"'<>\x00-\x1f]/.test(raw))return '';
@@ -979,7 +1042,7 @@ if(new URLSearchParams(location.search).get('editorArticlePreview')==='1'&&windo
   for(const a of v.querySelectorAll('a'))a.addEventListener('click',ev=>ev.preventDefault());
  });
 }else{
- show(false);
+ show(false);renderedLocation=location.href;
  window.addEventListener('focus',refreshArticleOwnerUI);
  window.addEventListener('pageshow',e=>{if(e.persisted)refreshArticleOwnerUI()});
  if(new URLSearchParams(location.search).get('articleRemoved')==='1'&&location.hash==='#news'){

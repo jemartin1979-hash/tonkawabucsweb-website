@@ -11,7 +11,8 @@
       "/admin.html",
       "/bucsweb-editor",
       "/bucsweb-editor.html",
-      "/api/bucsweb/*"
+      "/api/bucsweb/*",
+      "/story/*"
     ]
   },
   "durable_objects": {
