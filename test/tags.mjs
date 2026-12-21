@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const src=fs.readFileSync('src/bucsweb-owner.mjs','utf8').replace(/^import .*$/gm,'').replaceAll('export default','const worker=').replaceAll('export class','class');
+const {publishReport,worker}=new Function('seed','WorkerEntrypoint',src+';return {publishReport,worker}')(JSON.parse(fs.readFileSync('src/bucsweb-content.json')),class{});
+let m=new Map(),db={get:async k=>structuredClone(m.get(k)),put:async v=>Object.entries(v).forEach(([k,x])=>m.set(k,x))};
+const article={id:'mock-2026',date:'2026-12-20',sport:'wrestling',title:'Test',body:'Test',tag:'Wrestling',tags:['wrestling'],deck:'',link:'',action:'',headline:'',publishedTime:''};
+const report={reportId:crypto.randomUUID(),article};
+const send=async r=>(await publishReport(db,r)).json();
+article.tags=['wrestling','high-school'];
+assert.equal((await send(report)).id,article.id);
+const data=m.get('site').data;
+assert.deepEqual(data.articles[0].tags,article.tags);
+data.articleTags=['wrestling'];
+const next={reportId:crypto.randomUUID(),article:{...article,id:'another-article'}};
+assert.match((await send(next)).error,/approved tags/);
+next.article.tags=['wrestling'];
+assert.equal((await send(next)).id,next.article.id);

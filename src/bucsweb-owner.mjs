@@ -220,11 +220,13 @@ function winterSchedule(data){
  }
  return {...data,games:varsity,schoolBasketball:sort(games),boysWrestling:sort(boys),girlsWrestling:sort(girls)};
 }
+const tagChoices=["athlete-spotlight","basketball","boys-basketball","boys-wrestling","broadcast","college-commitments","college-signing","college-signings","community","dual","football","game-preview","game-recap","gameday","girls-basketball","girls-wrestling","highlight","lineman-of-the-week","player-of-the-week","quick-6","results","school-activities","spotlight","state-championships","team-spotlight","tournament","volunteers","wrestling","year-in-review"];
 function editorView(doc){
  let data=winterSchedule(withScheduleCorrections({...fallback,...doc?.data}));
  if(!doc?.crescentCoverMigrated)data=applyCrescentCover(data);
  const trash=articleTrash(doc), removed=new Set(trash.map(a=>a.id));
  if(removed.size)data.articles=data.articles.filter(a=>!removed.has(a.id));
+ if(!data.articleTags)data={...data,articleTags:[...new Set([...tagChoices,'cheerleading','track-and-field','cross-country','band','academic-activities','other-school-activities','mid-high','high-school',...data.teams.map(t=>t.id),...data.articles.flatMap(a=>a.tags||[])])].filter(slug).sort()};
  return {version:doc?.version??0,data,articleTrash:trash,crescentCoverMigrated:true};
 }
 const contentJs=data=>new Response('globalThis.BUCS_DATA='+JSON.stringify(data).replaceAll('<','\\u003c').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029')+';',{headers:{...security,'Content-Type':'application/javascript; charset=utf-8','Cross-Origin-Resource-Policy':'same-origin'}});
@@ -258,6 +260,7 @@ const sheetFields={
 };
 function validate(data){
  if(!data||Object.getPrototypeOf(data)!==Object.prototype||JSON.stringify(data).length>maxSize) return 'Invalid or oversized site content.';
+ if(data.articleTags!==undefined&&(!Array.isArray(data.articleTags)||!data.articleTags.length||data.articleTags.length>250||data.articleTags.some(t=>!slug(t))||new Set(data.articleTags).size!==data.articleTags.length))return 'Check the approved article tags.';
  const sportIds=new Set((Array.isArray(data.teams)?data.teams:[]).map(t=>t?.id));
  for(const [sheet,fields] of Object.entries(sheetFields)){
   const rows=data[sheet], ids=new Set();
@@ -286,7 +289,7 @@ function validate(data){
    if(fields[0]==='0'&&sheet!=='scores'&&!validDate(row[0]))return prefix+'Invalid date.';
   }
  }
- if(Object.keys(data).some(k=>!Object.hasOwn(sheetFields,k)))return 'Unknown content section.';
+ if(Object.keys(data).some(k=>k!=='articleTags'&&!Object.hasOwn(sheetFields,k)))return 'Unknown content section.';
  return '';
 }
 const PUBLIC_ORIGIN='https://tonkawabucsweb.com';
@@ -446,7 +449,7 @@ export class BucsWebEditor {
   }
   if(req.method==='GET'&&req.url==='https://internal.invalid/private/schedule'){
    const {data}=editorView(await this.db.get('site'));
-   return json(Object.fromEntries(['games','schoolBasketball','football','softball','boysWrestling','girlsWrestling','boysCrossCountry','girlsCrossCountry'].map(k=>[k,data[k]||[]])));
+   return json(Object.fromEntries(['articleTags','games','schoolBasketball','football','softball','boysWrestling','girlsWrestling','boysCrossCountry','girlsCrossCountry'].map(k=>[k,data[k]||[]])));
   }
   if(req.method==='POST'&&req.url==='https://internal.invalid/private/newsroom'){
    const payload=await req.json();
@@ -606,6 +609,7 @@ export class BucsWebEditor {
     const existing=editorView(prev).data.articles;
     for(const a of b.data.articles){
      const old=existing.find(x=>x.id===a.id);
+     if(b.data.articleTags&&a.tags?.some(t=>!b.data.articleTags.includes(t)&&!old?.tags?.includes(t)))return fail('Choose approved article tags for '+a.title);
      if(old&&!old.coverPortrait&&!a.coverPortrait&&(old.coverPhoto||'')===(a.coverPhoto||''))continue;
      if(!a.coverPhoto||!a.coverPortrait)return fail('Set both landscape and portrait covers for '+a.title+'.');
     }
@@ -683,6 +687,7 @@ async function publishReport(store,{reportId,article,jpeg}){
  const receipt=await store.get(key);
  if(receipt)return view.data.articles.some(a=>a.id===receipt.id)?json({...receipt,scheduled:!visible(view.data.articles.find(a=>a.id===receipt.id))}):json({error:'The original article was removed.'},409);
  if([...view.data.articles,...view.articleTrash].some(a=>a.id===article.id))return json({error:'Article link ID already exists.'},409);
+ if(!Array.isArray(article.tags)||article.tags.some(t=>!view.data.articleTags.includes(t)))return json({error:'Use only current website-approved tags. Refresh the draft and check tags.'},400);
  const entry={bodyFormat:'text'};
  for(const k of ['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags'])entry[k]=article[k];
  const writes={};

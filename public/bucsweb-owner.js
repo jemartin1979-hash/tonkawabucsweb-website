@@ -670,7 +670,7 @@ function tagPicker(node,row){
  const box=add(node,'fieldset');box.className='tag-picker wide';add(box,'legend','Article Tags');
  add(box,'p','Choose up to 12 sports and topics.').className='muted';
  const teams=new Map(doc.data.teams.map(t=>[t.id,t.name])), sportsTags=new Set([...teams.keys(),'basketball','wrestling','girls-wrestling','boys-wrestling','girls-basketball','boys-basketball']);
- const tags=[...new Set([...tagChoices,...teams.keys(),...doc.data.articles.flatMap(a=>a.tags||[])])];
+ const tags=[...new Set([...(doc.data.articleTags||tagChoices),...(row.tags||[])])];
  const label=t=>tagLabels[t]||teams.get(t)||t.split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
  for(const [title,items] of [['Sports',tags.filter(t=>sportsTags.has(t))],['Topics',tags.filter(t=>!sportsTags.has(t))]]){
   if(!items.length)continue;add(box,'h4',title);const list=div(box,'tag-list');
@@ -742,6 +742,17 @@ function render(){
  const layout=div(app,'editor-layout');editorSidebar(layout);
  const shell=div(layout,'panel editor-main');if(section==='trash'){trashScreen(shell);return;}
  add(shell,'h2',tabs[section][0]);
+ if(section==='articles'){
+  const manager=add(shell,'details');add(manager,'summary','Manage approved tags');
+  add(manager,'p','One tag per line. Removing a tag keeps it on existing articles. Choose Publish Changes to update the reporter list.');
+  const names=add(manager,'textarea');names.rows=8;names.setAttribute('aria-label','Approved article tags');
+  names.value=(doc.data.articleTags||tagChoices).join('\n');
+  button(manager,'Apply tag list',()=>{
+   const tags=[...new Set(names.value.split(/[\n,]+/).map(s=>s.trim().toLowerCase().replace(/\s+/g,'-')).filter(Boolean))].sort();
+   if(!tags.length||tags.length>250||tags.some(t=>!/^[a-z0-9][a-z0-9-]{0,79}$/.test(t)||['constructor','prototype'].includes(t)))return status('Choose 1–250 tags using letters, numbers and hyphens.',true);
+   doc.data.articleTags=tags;dirty=true;render();status('Tag list updated. Publish Changes to make it available.');
+  });
+ }
  const rows=doc.data[section],tools=div(shell,'toolbar');
  button(tools,section==='articles'?'Add Article':'Add New',()=>{rows.push(newRow());sel=rows.length-1;dirty=true;render();routeEditor();app.querySelector('[name="title"]')?.focus();});
  if(rows.length){
