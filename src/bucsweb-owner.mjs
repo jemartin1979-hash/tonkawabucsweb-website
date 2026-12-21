@@ -1,3 +1,4 @@
+import {WorkerEntrypoint} from 'cloudflare:workers';
 import seed from './bucsweb-content.json';
 const ACTIVATION={"proof":"b8020d0c70b2272617b7fd7b684af70ff3183eb821cb5c4fbac06c06c417e29e","tokenHash":"eae5578480158e455b9f2780cfcb3447877ba58b498e3630d6f7887e2ce456ff"};
 const OWNER='bucsweb', EMAIL='tonkawabucsweb@gmail.com';
@@ -281,6 +282,10 @@ export default {async fetch(req,env){
 export class BucsWebEditor {
  constructor(ctx){this.ctx=ctx;this.db=ctx.storage}
  async fetch(req){
+  if(req.method==='POST'&&req.url==='https://internal.invalid/private/newsroom'){
+   const payload=await req.json();
+   return this.ctx.blockConcurrencyWhile(()=>publishReport(this.db,payload));
+  }
   const now=Date.now(),url=new URL(req.url),action=url.pathname.slice(ROUTES.length);
   if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,articles:site.data.articles.map(({coverFrames,...article})=>article),deletedArticleIds:site.articleTrash.map(a=>a.id)});}
   if(req.method==='GET'&&action.startsWith('article-preview/')){
@@ -431,4 +436,40 @@ export class BucsWebEditor {
   }
   if(future)await this.db.setAlarm(now+3600000);
  }
+}
+
+// Only available to a Worker with a named service binding. No public publish route.
+export class NewsroomPublisher extends WorkerEntrypoint {
+ async publish(reportId,article,jpeg){
+  const res=await this.env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch('https://internal.invalid/private/newsroom',{method:'POST',body:JSON.stringify({reportId,article,jpeg})});
+  return res.json();
+ }
+}
+async function publishReport(store,{reportId,article,jpeg}){
+ if(!/^[a-f0-9-]{36}$/.test(reportId)||!article||!slug(article.id)||typeof article.body!=='string'||/\/api\/bucsweb\/photo\//i.test(article.body))return json({error:'Invalid report.'},400);
+ const key='report:'+reportId,prev=await store.get('site'),view=editorView(prev);
+ const receipt=await store.get(key);
+ if(receipt)return view.data.articles.some(a=>a.id===receipt.id)?json(receipt):json({error:'The original article was removed.'},409);
+ if([...view.data.articles,...view.articleTrash].some(a=>a.id===article.id))return json({error:'Article link ID already exists.'},409);
+ const entry={bodyFormat:'text'};
+ for(const k of ['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags'])entry[k]=article[k];
+ const writes={};
+ if(jpeg){
+  if(typeof jpeg!=='string'||jpeg.length>600000)return json({error:'Invalid photo.'},400);
+  const raw=Uint8Array.from(atob(jpeg),c=>c.charCodeAt(0));
+  if(raw.length<10||raw[0]!==255||raw[1]!==216||raw[2]!==255||raw.at(-2)!==255||raw.at(-1)!==217)return json({error:'Invalid JPEG.'},400);
+  const id=random(16);
+  writes['photo:'+id]=raw;
+  entry.coverPhoto=ROUTES+'photo/'+id;
+  for(const k of ['coverAlt','coverCreditTitle','coverCreditLink'])entry[k]=article[k]||'';
+ }
+ view.data.articles.unshift(entry);
+ const invalid=validate(view.data);
+ if(invalid)return json({error:invalid},400);
+ const result={id:entry.id,url:PUBLIC_ORIGIN+'/story/'+entry.id};
+ if(prev)writes['revision:'+String(view.version%5)]=prev;
+ writes.site={...view,version:view.version+1,savedAt:new Date().toISOString()};
+ writes[key]=result;
+ await store.put(writes);
+ return json(result);
 }

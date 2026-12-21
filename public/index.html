@@ -251,7 +251,7 @@ body.homepage{background:#f7f7f5;color:#171717}
       <div class="fine">Tonkawa BucsWeb is independent of Tonkawa Public Schools.</div>
       <div class="fine">A <a href="/leaving?to=https%3A%2F%2Fsaltforkdigital.com%2F" data-external-destination="https://saltforkdigital.com/">Salt Fork Digital</a> Project</div>
     </div>
-    <div><a href="/admin">Admin Login</a> &nbsp;·&nbsp; <a href="#about">About BucsWeb</a> &nbsp;·&nbsp; <a href="https://www.tonkawa.k12.ok.us/page/athletics">School Athletics</a></div>
+    <div><a href="https://reporter.tonkawabucsweb.com/newsroom/signin">Reporter Login</a> &nbsp;·&nbsp; <a href="/admin">Admin Login</a> &nbsp;·&nbsp; <a href="#about">About BucsWeb</a> &nbsp;·&nbsp; <a href="https://www.tonkawa.k12.ok.us/page/athletics">School Athletics</a></div>
   </div>
 </footer>
 <script src="/api/bucsweb/content.js"></script>
@@ -924,7 +924,7 @@ document.addEventListener('click',e=>{
 const externalDialog=document.getElementById('external-leave');
 let externalTrigger=null;
 function decorateExternalLinks(){
- const own=['tonkawabucsweb.com','www.tonkawabucsweb.com',location.hostname];
+ const own=['tonkawabucsweb.com','www.tonkawabucsweb.com','reporter.tonkawabucsweb.com',location.hostname];
  for(const a of document.querySelectorAll('a[href]')){
   if(a.id==='external-continue'||a.dataset.externalDestination||a.hasAttribute('download')||a.hasAttribute('data-share-link'))continue;
   let u;try{u=new URL(a.getAttribute('href'),location.href);}catch{continue;}
