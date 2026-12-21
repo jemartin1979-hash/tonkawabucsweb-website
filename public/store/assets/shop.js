@@ -47,7 +47,7 @@ function renderProducts(){
    }
    if(p.category==='ornament'){
     const asset=view==='back'?p.image:p.image.replace(/-lady$/,'');
-    const version=/-basketball(-lady)?$/.test(asset)?'v6':asset.endsWith('-softball')?'v3':'v2';
+    const version=/-basketball(-lady)?$/.test(asset)?'v7':asset.endsWith('-softball')?'v3':'v2';
     img.style.backgroundImage='url("./assets/'+asset+'-'+version+'-'+view+'.webp")';
     img.setAttribute('aria-label',p.name+' — '+view+' view');
     for(const button of views.children)button.setAttribute('aria-pressed',String(button.dataset.view===view));
