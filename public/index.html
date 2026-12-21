@@ -202,11 +202,21 @@ body.homepage{background:#f7f7f5;color:#171717}
 #main-nav .drop a:focus-visible{outline:2px solid #ff9e5c;outline-offset:-2px}
 #main-nav .drop .sportgroup{color:#c9bcb0}
 
-.story-share{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .5rem;margin:.95rem 0 1.2rem;padding:.75rem 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.story-share-label{font-weight:750;color:var(--muted);font-size:.86rem;margin-right:.15rem}
-.story-share a,.story-share button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:.42rem .72rem;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font-size:.85rem;font-weight:700;line-height:1.2;cursor:pointer;text-decoration:none}
-.story-share a:hover,.story-share button:hover{border-color:var(--orange);color:var(--orange)}
-.story-share a[data-share-link="facebook"]{background:#1c57a8;border-color:#3979ca;color:#fff}
+.story-share{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:.95rem 0 1.2rem;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.story-share-label{font-weight:700;color:var(--muted);font-size:.8rem;margin-right:5px}
+.story-share :is(a[data-share-link],button){display:inline-grid;place-items:center;flex:none;width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:white;cursor:pointer}
+.story-share svg{display:block;width:32px;height:32px;padding:7px;box-sizing:border-box;border-radius:50%;background:var(--badge,var(--soft));box-shadow:inset 0 0 0 1px #ffffff20}
+.story-share :is(a,button):focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+.story-share :is(a,button):hover svg{box-shadow:0 0 0 2px var(--orange)}
+.story-share-status:empty{display:none}
+.story-share-status a{color:var(--orange);text-decoration:underline}
+@media(max-width:510px){.story-share-label{display:none}.story-share{gap:4px 0;justify-content:space-between}}
+@media(max-width:380px){.story-share :is(a[data-share-link],button){width:11.11%}.story-share svg{width:28px;height:28px;padding:6px}}
+.story-share [data-share-link=facebook]{--badge:#0866ff}.story-share [data-share-link=x]{--badge:#000}.story-share [data-share-link=whatsapp]{--badge:#128c50}
+.story-share [data-share-action=instagram]{--badge:radial-gradient(circle at 25% 105%,#ffcf56,#f32950 45%,#ab24af 74%,#534ed9)}
+.story-share [data-share-action=messenger]{--badge:linear-gradient(35deg,#0085ff,#7753fa 53%,#ff5376)}
+.story-share [data-share-link=sms]{--badge:#258943}.story-share [data-share-link=email]{--badge:#426789}
+.story-share [data-share-action=copy],.story-share [data-share-action=more]{color:var(--ink)}
 .story-share-status:not(:empty){flex-basis:100%;color:var(--muted);font-size:.85rem}
 .story-share-copy{flex-basis:100%;min-width:0;padding:.45rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:5px}
 .story-share-copy[hidden]{display:none}
@@ -587,20 +597,36 @@ function storyButtons(s){
  return buttons.length?'<div class="actions story-buttons">'+buttons.join('')+'</div>':'';
 }
 const storyShareUrl=s=>'https://tonkawabucsweb.com/story/'+encodeURIComponent(s.id);
+const shareSymbols={
+ facebook:'<path fill="currentColor" d="M14 24V13h3.7l.6-4.3H14V6c0-1.3.4-2 2.2-2h2.3V.2L15.2 0C11.7 0 9.5 2.1 9.5 5.7v3H6V13h3.5v11z"/>',
+ x:'<path fill="currentColor" fill-rule="evenodd" d="M1 2h6.7l5.6 7.5L20 2h2.5l-8 9L23 22h-6.7l-6-7.9L3.2 22H.7l8.5-9.4zM4.6 3.8 17.2 20.2h2.2L6.8 3.8z"/>',
+ instagram:'<rect x="2" y="2" width="20" height="20" rx="6"/><circle cx="12" cy="12" r="4.7"/><circle cx="18" cy="6" r="1.35" fill="currentColor" stroke="none"/>',
+ messenger:'<path fill="currentColor" fill-rule="evenodd" d="M12 1C5.7 1 1 5.5 1 11.5c0 3.4 1.5 6.2 4.1 8.1V23l3.8-1.6c1 .3 2 .5 3.1.5 6.3 0 11-4.5 11-10.4S18.3 1 12 1zM5 15.2l5.1-6.6 4.2 2.8L19 8l-5 6.6-4.2-2.8z"/>',
+ whatsapp:'<path d="M3.5 17.2a10 10 0 1 1 3.6 3.5L2 22z"/><path fill="currentColor" stroke="none" d="M8 6.5c-4 2.3 2.1 10.6 7.4 10.9 1.7 0 3.1-2.3 2.2-2.9l-2.8-1.4-1.4 1.5a8.4 8.4 0 0 1-4-4l1.2-1.4-1.3-2.7z"/>',
+ email:'<rect x="2" y="4.5" width="20" height="15" rx="2.5"/><path d="m3 6 9 7 9-7"/>',
+ sms:'<path fill="currentColor" d="M12 3C6 3 1 6.8 1 12c0 3 1.8 5.5 4.6 7L4 22l5.6-1.6C16.4 21.6 23 17.8 23 12c0-5.2-5-9-11-9z"/>',
+ copy:'<path d="m10 14 4-4m-5 0 4-4a4.3 4.3 0 1 1 6 6l-3 3m-1-1-4 4a4.3 4.3 0 1 1-6-6l3-3"/>',
+ more:'<circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8 10.5 7-4m-7 7 7 4"/>'
+};
 function storyShareMarkup(s){
  if(!s.id||s.id==='draft'||!/^[a-z0-9][a-z0-9-]{0,79}$/.test(s.id))return '';
  const decode=document.createElement('textarea');decode.innerHTML=s.title;const title=decode.value;
  const url=storyShareUrl(s),enc=encodeURIComponent,message=enc(title+'\n'+url);
- const link=(kind,label,href,external=false)=>'<a data-share-link="'+kind+'" href="'+escapeHTML(href)+'"'+(external?' target="_blank" rel="noopener noreferrer"':'')+'>'+label+'</a>';
+ const icon=kind=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="'+( ['facebook','messenger','sms','x'].includes(kind)?'none':'currentColor')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+shareSymbols[kind]+'</svg>';
+ const attrs=label=>' aria-label="'+label+'" title="'+label+'"';
+ const action=(kind,label)=>'<button type="button" data-share-action="'+kind+'"'+attrs(label)+'>'+icon(kind)+'</button>';
+ const link=(kind,label,href,external=false)=>'<a'+attrs('Share via '+label)+' data-share-link="'+kind+'" href="'+escapeHTML(href)+'"'+(external?' target="_blank" rel="noopener noreferrer"':'')+'>'+icon(kind)+'</a>';
  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
  return '<section class="story-share" aria-label="Share this article"><span class="story-share-label">Share:</span>'+
  link('facebook','Facebook','https://www.facebook.com/sharer/sharer.php?u='+enc(url),true)+
+ action('instagram','Copy link for Instagram')+
+ action('messenger','Copy link for Messenger')+
  link('x','X','https://twitter.com/intent/tweet?url='+enc(url)+'&text='+enc(title),true)+
  link('whatsapp','WhatsApp','https://wa.me/?text='+message,true)+
  link('email','Email','mailto:?subject='+enc(title)+'&body='+message)+
  link('sms','Text','sms:'+(ios?'&':'?')+'body='+message)+
- '<button type="button" data-share-action="more" title="Use your device’s share menu for Messenger, Instagram and other apps">More apps (Messenger, Instagram)</button>'+
- '<button type="button" data-share-action="copy">Copy link</button>'+
+ action('more','More sharing options')+
+ action('copy','Copy link')+
  '<span class="story-share-status" role="status" aria-live="polite"></span><input class="story-share-copy" aria-label="Article link" readonly hidden value="'+escapeHTML(url)+'"></section>';
 }
 function wireStorySharing(s){
@@ -610,6 +636,15 @@ function wireStorySharing(s){
  async function copy(message){
   try{await navigator.clipboard.writeText(url);input.hidden=true;status.textContent=message;}
   catch{input.hidden=false;input.focus();input.select();status.textContent='Select and copy the article link, then paste it into the app of your choice.';}
+ }
+ for(const [app,inbox] of [['Instagram','https://www.instagram.com/direct/inbox/'],['Messenger','https://www.messenger.com/']]){
+  section.querySelector('[data-share-action="'+app.toLowerCase()+'"]').onclick=async()=>{
+   await copy('Link copied. Paste it into a message. ');
+   if(input.hidden){
+    const open=document.createElement('a');open.href=inbox;open.target='_blank';open.rel='noopener noreferrer';open.textContent='Open '+app;
+    status.append(open);
+   }
+  };
  }
  section.querySelector('[data-share-action="copy"]').onclick=()=>copy('Article link copied.');
  section.querySelector('[data-share-action="more"]').onclick=async()=>{
