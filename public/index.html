@@ -702,6 +702,8 @@ function individualTables(story){
  }).join('');
 }
 function resultTarget(date,stage){
+ const dual=boards.find(x=>x.dual&&scoreDay(x.date)===date&&textSafe(x.label+' · '+x.title)===stage);
+ if(dual)return '#dual/'+encodeURIComponent(dual.key);
  const [team,meet]=stage.split(' · ');
  if(!meet||!/^(boys|girls) (wrestling|cross country|track|swimming|golf|tennis|powerlifting)\b/i.test(team))return '';
  const stamp=Date.parse(date);if(!Number.isFinite(stamp))return '';
@@ -733,11 +735,22 @@ function compiledScores(){
  }));
  return [...finals,...manual].sort((a,b)=>Date.parse(b[0])-Date.parse(a[0]));
 }
+function dualPage(id){
+ const x=boards.find(b=>b.key===id&&b.dual);
+ if(!x)return '<div data-dual-page><a href="#scores">View scoreboard</a></div>';
+ const {bouts,minusA,minusB,breaker}=x.dual;
+ const opponent=textSafe(x.opponent);
+ return '<div data-dual-page><a href="#scores">← Scores</a>'+intro(textSafe(x.label)+' · '+scoreDay(x.date),'Tonkawa '+x.a+' – '+opponent+' '+x.b,textSafe(x.phase)+' · '+bouts.length+' of 14 weights reported')+
+ (minusA||minusB?'<p>Team deductions · Tonkawa '+minusA+', '+opponent+' '+minusB+'</p>':'')+
+ (breaker?'<p>Official tiebreak point · '+(breaker==='a'?'Tonkawa':opponent)+'</p>':'')+
+ '<div class="schedule-list">'+bouts.map(r=>'<article class="card schedule-event"><div><strong>'+r.weight+' lb</strong> · '+r.pa+'–'+r.pb+' team points</div><h3>'+textSafe(r.name||'—')+(r.rival?' vs. '+textSafe(r.rival):'')+'</h3><p>'+(r.pa?'Tonkawa wins · ':r.pb?opponent+' wins · ':'')+textSafe(r.result)+'</p></article>').join('')+'</div></div>';
+}
 function liveCards(){
  const active=boards.filter(x=>x.phase!=='Final');
  if(!active.length)return '';
  return '<div class="live-list" aria-live="polite">'+active.map(x=>'<article class="live-game"><div><strong>● LIVE</strong> '+textSafe(x.label)+' · '+textSafe(x.phase)+'</div>'+
  (x.mode==='meet'?'<b>'+textSafe(x.title)+'</b><p>'+textSafe(x.result)+'</p>':'<div class="live-team">Tonkawa <b>'+x.a+'</b></div><div class="live-team"><span>'+textSafe(x.opponent)+'</span><b>'+x.b+'</b></div>')+
+ (x.dual?'<a class="individual-link" href="#dual/'+encodeURIComponent(x.key)+'">Individual results →</a>':'')+
  '<small>Updated '+new Date(x.saved).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'})+' CT</small></article>').join('')+'</div>';
 }
 function scorePage(){
@@ -751,6 +764,8 @@ function refreshBoards(next){
  if(rail)rail.outerHTML=home(true);
  const panel=v.querySelector('[data-score-page]');
  if(panel)panel.innerHTML=scorePage();
+ const dual=v.querySelector('[data-dual-page]');
+ if(dual)dual.outerHTML=dualPage(parse(routeHash().slice(6)));
 }
 let channel=null,scoreTimer;
 function listenScores(){
@@ -1093,7 +1108,7 @@ function show(move=true){
  home, sports:()=>intro('Tonkawa Athletics','All Sports','Find schedules and coverage by sport.')+browseGroups.map(([name,list])=>'<section><div class="sec-head"><h2>'+name+'</h2></div>'+grid(list.map(sportCard))+'</section>').join(''),
  sport:()=>sport(arg), schedule:()=>schedule(arg), search:()=>search(arg), brackets,
  news:()=>newsView(/^[a-z0-9-]{1,80}$/.test(arg)?arg:''),
- results:()=>individualPage(st),
+ dual:()=>dualPage(arg),results:()=>individualPage(st),
  story:()=>st?storyMarkup(st):notFound(),
  page:()=>custom?storyMarkup({tag:'BucsWeb',title:textSafe(custom.title),deck:textSafe(custom.intro),body:custom.body||'',link:custom.link,action:textSafe(custom.action)}):notFound(),
  scores:()=>'<div data-score-page>'+scorePage()+'</div>',

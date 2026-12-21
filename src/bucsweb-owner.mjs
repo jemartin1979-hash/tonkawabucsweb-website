@@ -634,6 +634,11 @@ async function saveBoard(editor,key,{event,update,actor}){
  const saved=new Date().toISOString(),revision=update.revision+1;
  const row={revision,saved,actor,payload:JSON.stringify(update)};
  const item={key,date,label,title,phase,mode,saved,...(mode==='game'?{a,b,opponent}:{result})};
+ if(update.dual){
+  const {bouts,minusA,minusB,breaker}=update.dual;
+  // Only completed bout facts go to the public API and live sockets.
+  item.dual={minusA,minusB,breaker,bouts:bouts.filter(r=>r.result).map(({weight,name,rival,result,pa,pb})=>({weight,name,rival,result,pa,pb}))};
+ }
  await db.put({['board:'+key]:[row,...recent.slice(0,11)],['public-score:'+key]:item});
  const message=JSON.stringify({update:item});
  for(const socket of ctx.getWebSockets()){try{socket.send(message)}catch{}}
