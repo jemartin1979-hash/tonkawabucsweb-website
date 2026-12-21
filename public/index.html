@@ -103,6 +103,7 @@ body.homepage{background:#f7f7f5;color:#171717}
 .front-panel{min-width:0;background:#fff;border:1px solid #c8c6c2;display:flex;flex-direction:column}
 .front-panel h2{padding:.52rem .8rem;background:#151515;color:white;margin:0;font:950 clamp(1.35rem,2.05vw,2.15rem)/1.02 var(--display);text-transform:uppercase;letter-spacing:.025em}
 .upcoming-panel h2{background:var(--buc-orange);color:#18120e}
+.individual-link{display:inline-block;font-weight:750;font-size:.86rem;color:var(--orange);padding:.35rem 0;text-decoration:underline;text-underline-offset:3px}
 .score-card,.next-game{display:block;margin:.5rem .72rem 0;text-decoration:none;color:#171717}
 .score-card:hover,.next-game:hover{text-decoration:underline;text-underline-offset:.15em}
 .rail-label{display:flex;justify-content:space-between;align-items:baseline;gap:.35rem;margin-bottom:.18rem;font-size:.79rem;font-weight:850}
@@ -420,7 +421,7 @@ const scores=cmsRows("scores",[
  ['Nov. 20, 2026','Quarterfinal','Tonkawa 52, Pocola 28'],
  ['Nov. 13, 2026','First Round','Tonkawa 13, Minco 0']
 ]);
-const pageNames={home:'Home',schedule:'Schedules',scores:'Recent Scores',brackets:'Brackets',news:'News',athletes:'Athlete Spotlights',photos:'Photos & Media',community:'Community',archive:'Archives',about:'About BucsWeb',notes:'Preview Notes',sports:'All Sports',search:'Search'};
+const pageNames={results:'Individual Results',home:'Home',schedule:'Schedules',scores:'Recent Scores',brackets:'Brackets',news:'News',athletes:'Athlete Spotlights',photos:'Photos & Media',community:'Community',archive:'Archives',about:'About BucsWeb',notes:'Preview Notes',sports:'All Sports',search:'Search'};
 const v=document.getElementById('view');
 const escapeHTML=(s='')=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const parse=s=>{try{return decodeURIComponent(s)}catch{return ''}};
@@ -693,12 +694,41 @@ const featureArt=s=>{
  const field=kind==='basketball'?'<path d="M50 45h660v330H50z M380 45v330 M50 131h144v158H50 M710 131H566v158h144 M50 78c255 0 255 264 0 264 M710 78c-255 0-255 264 0 264"/><circle cx="380" cy="210" r="62"/><circle cx="105" cy="210" r="14"/><circle cx="655" cy="210" r="14"/>':kind==='wrestling'?'<rect x="80" y="25" width="600" height="370" rx="36"/><circle cx="380" cy="210" r="175"/><circle cx="380" cy="210" r="47"/><path d="M348 207h64m-64 7h64"/ >':kind==='football'?'<path d="M45 65h670v290H45z M120 65v290 M185 65v290 M250 65v290 M315 65v290 M380 65v290 M445 65v290 M510 65v290 M575 65v290 M640 65v290"/ >':'<path d="M-40 375 500 20 M40 435 630 20 M160 445 750 30 M280 445 810 70"/ >';
  return '<div class="feature-art '+kind+'" aria-hidden="true">'+(photo?'<img src="'+escapeHTML(photo)+'" alt="" decoding="async" referrerpolicy="no-referrer">'+(credit?.title?'<span class="feature-photo-credit">Photo: '+escapeHTML(credit.title)+'</span>':''):kind==='wrestling'?'<img class="wrestling-mat-art" src="/media/tonkawa-wrestling-mat.webp" alt="" decoding="async">':kind==='basketball'?'<img class="basketball-court-art" src="/media/tonkawa-basketball-court.webp" alt="" decoding="async">':kind==='football'?'<img class="football-field-art" src="/media/tonkawa-football-field.webp" alt="" decoding="async">':'<svg viewBox="0 0 760 420" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="4">'+field.replaceAll('/ >','/>')+'</svg><img class="art-flag" src="/bucsweb-flag.svg" alt="" decoding="async">')+'</div>';
 };
+function individualTables(story){
+ if(!story||story.bodyFormat==='html')return '';
+ return (story.body||'').split(/\r?\n\s*\r?\n/).map(chunk=>{
+  const table=chunk.trim().replace(/\r/g,''),header=table.split('\n')[0];
+  return /\b(wrestler|runner|athlete|name|competitor|participant|relay team)\b/i.test(header)&&/\b(finish|place|placement|time|mark|result|rank|record|distance|height|points|score)\b/i.test(header)?articleTable(table)||'':'';
+ }).join('');
+}
+function resultTarget(date,stage){
+ const [team,meet]=stage.split(' · ');
+ if(!meet||!/^(boys|girls) (wrestling|cross country|track|swimming|golf|tennis|powerlifting)\b/i.test(team))return '';
+ const stamp=Date.parse(date);if(!Number.isFinite(stamp))return '';
+ const day=new Date(stamp-new Date(stamp).getTimezoneOffset()*60000).toISOString().slice(0,10);
+ const slug=x=>x.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ const tag=slug(team).replace(/-and-field$/,'').replace(/-field$/,'');
+ const matches=stories.filter(s=>s.date===day&&storyTags(s).some(t=>t===tag||t===slug(team))&&
+  meet.split(' / ').some(name=>slug(name)&&('-'+slug(s.title+' '+s.id+' '+(s.tags||[]).join(' '))+'-').includes('-'+slug(name)+'-'))&&individualTables(s));
+ return matches.length===1?'#results/'+encodeURIComponent(matches[0].id):'';
+}
+function individualLink(date,stage){
+ const href=resultTarget(date,stage);
+ return href?'<a class="individual-link" href="'+href+'" aria-label="Individual results for '+escapeHTML(stage)+'">Individual results →</a>':'';
+}
+function individualPage(st){
+ const tables=individualTables(st);if(!tables)return notFound();
+ const score=scores.find(([date,stage])=>resultTarget(date,stage)==='#results/'+encodeURIComponent(st.id));
+ return intro(score?score[1]:'Meet Results','Individual Results',score?score[0]+' · '+score[2]:st.title)+
+  '<article class="card score-feature">'+tables+'<div class="actions">'+btn('#story/'+encodeURIComponent(st.id),'Full Recap')+btn('#scores','Recent Scores',true)+'</div></article>';
+}
 function scoreboardCard([date,stage,score]){
  const result=String(score).match(/^(.+?)\s+(\d+)\s*,\s*(.+?)\s+(\d+)$/);
  const row=(name,n,winner)=>'<span class="score-team'+(winner?' winner':'')+'"><span>'+name+'</span><b>'+n+'</b></span>';
  const garberAvailable=stories.some(s=>s.id==='garber-saturday-finals-2026');
- const target=date.startsWith('Dec. 14')&&score.includes('Crescent')&&stories.some(s=>s.id==='crescent-basketball-sweep-2026')?'#story/crescent-basketball-sweep-2026':garberAvailable&&String(stage).includes('Garber')&&date.startsWith('Dec. 12')?'#story/garber-saturday-finals-2026':'#scores';
- return '<a class="score-card" href="'+target+'"><span class="rail-label">'+stage.split(' · ')[0]+' <span>Final</span></span>'+(result?row(result[1],result[2],+result[2]>+result[4])+row(result[3],result[4],+result[4]>+result[2]):'<strong>'+score+'</strong>')+'</a>';
+ const individual=resultTarget(date,stage);
+ const target=individual|| (date.startsWith('Dec. 14')&&score.includes('Crescent')&&stories.some(s=>s.id==='crescent-basketball-sweep-2026')?'#story/crescent-basketball-sweep-2026':garberAvailable&&String(stage).includes('Garber')&&date.startsWith('Dec. 12')?'#story/garber-saturday-finals-2026':'#scores');
+ return '<a class="score-card" href="'+target+'"><span class="rail-label">'+(individual?stage:stage.split(' · ')[0])+' <span>Final</span></span>'+(result?row(result[1],result[2],+result[2]>+result[4])+row(result[3],result[4],+result[4]>+result[2]):'<strong>'+score+'</strong>')+(individual?'<span class="individual-link">Individual results →</span>':'')+'</a>';
 }
 function fixtureNow(e,parts){
  if(e.date!==parts.day)return e.date>parts.day;
@@ -1005,9 +1035,10 @@ function show(move=true){
  home, sports:()=>intro('Tonkawa Athletics','All Sports','Find schedules and coverage by sport.')+browseGroups.map(([name,list])=>'<section><div class="sec-head"><h2>'+name+'</h2></div>'+grid(list.map(sportCard))+'</section>').join(''),
  sport:()=>sport(arg), schedule:()=>schedule(arg), search:()=>search(arg), brackets,
  news:()=>newsView(/^[a-z0-9-]{1,80}$/.test(arg)?arg:''),
+ results:()=>individualPage(st),
  story:()=>st?storyMarkup(st):notFound(),
  page:()=>custom?storyMarkup({tag:'BucsWeb',title:textSafe(custom.title),deck:textSafe(custom.intro),body:custom.body||'',link:custom.link,action:textSafe(custom.action)}):notFound(),
- scores:()=>intro('Scoreboard','Recent Scores','')+(scores.length?'<div class="schedule-list">'+[...scores].sort((a,b)=>(Date.parse(b[0])||0)-(Date.parse(a[0])||0)).map(([date,stage,score])=>'<article class="card event schedule-event"><div>'+date+'</div><div><h3>'+score+'</h3><p>'+stage+'</p></div></article>').join('')+'</div>':blank('No Recent Scores',''))+'<div class="actions">'+btn('#schedule','View Schedules',true)+'</div>',
+ scores:()=>intro('Scoreboard','Recent Scores','')+(scores.length?'<div class="schedule-list">'+[...scores].sort((a,b)=>(Date.parse(b[0])||0)-(Date.parse(a[0])||0)).map(([date,stage,score])=>'<article class="card event schedule-event"><div>'+date+'</div><div><h3>'+score+'</h3><p>'+stage+'</p>'+individualLink(date,stage)+'</div></article>').join('')+'</div>':blank('No Recent Scores',''))+'<div class="actions">'+btn('#schedule','View Schedules',true)+'</div>',
  athletes:()=>athleteView(arg||'all'),
  photos:()=>intro('Buc Country','Photos &amp; Media','Game galleries, BucsWeb graphics, and videos from across Tonkawa sports.')+mediaGrid(''),
  community:()=>intro('Buc Country','Community','Help BucsWeb cover more games, activities, and people across Tonkawa.')+grid([storyCard(stories.find(s=>s.id==='volunteers')),card('Submit A Tip','Send Scores, Photos &amp; Notes','Include the sport, date, opponent, and score or caption. Only send photos you have permission to share.','mailto:tonkawabucsweb@gmail.com','Email BucsWeb'),card('School Events','Beyond Varsity','See the school calendar for activities and events around Tonkawa.','https://www.tonkawa.k12.ok.us/events','View School Calendar')]),
