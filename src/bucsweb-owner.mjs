@@ -29,7 +29,19 @@ const validPassword=p=>typeof p==='string'&&p.length>=16&&p.length<=128;
 const validEmail=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const noWrite=['GET','HEAD'];
 let fallback={};
-try { fallback=seed; } catch {}
+// Joe Cole / Cleveland Classic, FloWrestling event 16553611 (Dec. 19 finals).
+function withClevelandBoysFinal(data){
+ const result='HS 9th (60 pts) · JH 4th (164.5 pts) · Combined 6th (224.5 pts)';
+ const event=/joe cole|cleveland/i;
+ const out={...data};
+ if(Array.isArray(data.boysWrestling))out.boysWrestling=data.boysWrestling.map(r=>
+  r?.[0]==='2026-12-18'&&event.test(r[1])&&['10:00 a.m. CT','10:00 a.m.','Friday Results Posted · Continues Saturday'].includes(r[2])
+   ?[r[0],r[1],'Final · '+result,...r.slice(3)]:r);
+ if(Array.isArray(data.scores)&&!data.scores.some(r=>/^Dec\.? 1[89], 2026$/.test(r?.[0])&&/boys wrestling/i.test(r[1])&&event.test(r[1]+' '+r[2])))
+  out.scores=[['Dec. 19, 2026','Boys Wrestling · Joe Cole / Cleveland Classic',result],...data.scores];
+ return out;
+}
+try { fallback=withClevelandBoysFinal(seed); } catch {}
 // Reconcile verified fixtures on older owner snapshots without replacing unrelated edits.
 function withScheduleCorrections(data){
  if(!Array.isArray(data.games))return data;
@@ -80,8 +92,6 @@ function withScheduleCorrections(data){
  // Surface the Friday boys' report without overwriting owner edits or later results.
  const clevelandFriday=fallback.articles?.find(a=>a.id==='cleveland-classic-boys-friday-2026');
  if(clevelandFriday&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===clevelandFriday.id))out.articles=[clevelandFriday,...out.articles];
- const clevelandFridayRow=fallback.boysWrestling?.find(r=>r?.[0]==='2026-12-18'&&r?.[1]==='Joe Cole / Cleveland Tournament');
- if(clevelandFridayRow&&Array.isArray(out.boysWrestling))out.boysWrestling=out.boysWrestling.map(r=>r?.[0]===clevelandFridayRow[0]&&r?.[1]===clevelandFridayRow[1]&&['10:00 a.m. CT','10:00 a.m.'].includes(r[2])?[r[0],r[1],clevelandFridayRow[2],...r.slice(3)]:r);
  // Surface the Saturday preview on existing owner-edited snapshots without overwriting edits.
  const clevelandSaturdayPreview=fallback.articles?.find(a=>a.id==='cleveland-classic-boys-saturday-preview-2026');
  if(clevelandSaturdayPreview&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===clevelandSaturdayPreview.id))out.articles=[clevelandSaturdayPreview,...out.articles];
@@ -106,7 +116,7 @@ function withScheduleCorrections(data){
  if(sportsmanship&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===sportsmanship.id))out.articles=[sportsmanship,...out.articles];
  // Correct the source attribution on older snapshots, preserving any unrelated article edits.
  if(Array.isArray(out.articles))out.articles=out.articles.map(a=>a?.id==='ossaa-basketball-sportsmanship-concerns-2026'&&typeof a.body==='string'?{...a,body:a.body.replace("In a December 10 message to schools titled","In a message shared on Tonkawa Public Schools’ live feed titled").replace("Brian Lester, OSSAA Assistant Director, December 10, 2026, message to schools, publicly reproduced by <a href=\"https://www.okunion.k12.ok.us/vnews/display.v/ART/6b1c2d4b70dcf\">Oklahoma Union Public Schools</a>","Brian Lester, OSSAA Assistant Director, message to schools, as shared on the <a href=\"https://www.tonkawa.k12.ok.us/live-feed\">Tonkawa Public Schools Live Feed</a>")}:a);
- return out;
+ return withClevelandBoysFinal(out);
 }
 const articleTrash=doc=>Array.isArray(doc?.articleTrash)?doc.articleTrash:[];
 function applyCrescentCover(data,keepExisting=false){
