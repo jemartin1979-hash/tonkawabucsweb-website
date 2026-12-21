@@ -9,6 +9,18 @@ const photoId=/^[a-f0-9]{32}$/;
 const photoLinks=text=>[...String(text??'').matchAll(/!\[[^\]\n]*\]\(\/api\/bucsweb\/photo\/([a-f0-9]{32})\)/g)].map(m=>m[1]);
 const coverId=v=>typeof v==='string'?v.match(/^\/api\/bucsweb\/photo\/([a-f0-9]{32})$/)?.[1]:null;
 const htmlPhotoLinks=body=>[...String(body??'').matchAll(/<img\b[^>]*?\s+src\s*=\s*(["'])\/api\/bucsweb\/photo\/([a-f0-9]{32})\1/gi)].map(m=>m[2]);
+function centralNow(d=new Date()){
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]));
+ return {date:parts.year+'-'+parts.month+'-'+parts.day,publishedTime:parts.hour+':'+parts.minute};
+}
+function visible(a,now=new Date()){
+ if(!a.publishedTime)return true;
+ const target=a.date+'T'+a.publishedTime,ct=centralNow(now);
+ if(ct.date!==a.date)return ct.date>a.date;
+ // The first occurrence of a repeated fall-back hour remains published.
+ const prior=centralNow(new Date(+now-3600000));
+ return [ct,prior].some(x=>x.date+'T'+x.publishedTime>=target);
+}
 const attachedPhotos=data=>new Set((data?.articles||[]).flatMap(a=>[...(a.bodyFormat==='html'?htmlPhotoLinks(a.body):photoLinks(a.body)),coverId(a.coverSource),coverId(a.coverPhoto),coverId(a.coverPortrait)].filter(Boolean)));
 const asHex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
 const random=(len=32)=>asHex(crypto.getRandomValues(new Uint8Array(len)));
@@ -310,11 +322,11 @@ export class BucsWebEditor {
    }
    return json(await publicBoards(this.db));
   }
-  if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,publicBoards:await publicBoards(this.db),articles:site.data.articles.map(({coverFrames,...article})=>article),deletedArticleIds:site.articleTrash.map(a=>a.id)});}
+  if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,publicBoards:await publicBoards(this.db),articles:site.data.articles.filter(a=>visible(a)).map(({coverFrames,...article})=>article),deletedArticleIds:site.articleTrash.concat(site.data.articles.filter(a=>!visible(a))).map(a=>a.id)});}
   if(req.method==='GET'&&action.startsWith('article-preview/')){
    const id=action.slice('article-preview/'.length);
    if(!slug(id))return fail('Article not found.',404);
-   const article=editorView(await this.db.get('site')).data.articles.find(a=>a.id===id);
+   const article=editorView(await this.db.get('site')).data.articles.find(a=>a.id===id&&visible(a));
    return article?json(articlePreview(article)):fail('Article not found.',404);
   }
   const account=await this.db.get('owner');
@@ -325,7 +337,7 @@ export class BucsWebEditor {
   if(noWrite.includes(req.method)&&action.startsWith('photo/')){
    const id=action.slice(6);if(!photoId.test(id))return fail('Photo not found.',404);
    const doc=await this.db.get('site');
-   if(!signed&&!attachedPhotos(doc?.data).has(id))return fail('Photo not found.',404);
+   if(!signed&&!attachedPhotos({articles:doc?.data.articles.filter(a=>visible(a))}).has(id))return fail('Photo not found.',404);
    const photo=await this.db.get('photo:'+id);if(!photo)return fail('Photo not found.',404);
    return new Response(req.method==='HEAD'?null:photo,{headers:{...security,'Content-Type':'image/jpeg','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; sandbox"}});
   }
@@ -417,6 +429,8 @@ export class BucsWebEditor {
   }
   if(action==='save'){
    const invalid=validate(b.data);if(invalid)return fail(invalid);
+   const before=editorView(await this.db.get('site')).data.articles;
+   for(const a of b.data.articles)if(!a.publishedTime&&!before.some(x=>x.id===a.id&&!x.publishedTime&&x.date===a.date&&x.title===a.title&&x.body===a.body))return fail('Enter the Central publication time for '+a.title);
    const pics=attachedPhotos(b.data);
    if(pics.size>0){
     const saved=(await this.db.get('site'))?.data,previous=attachedPhotos(saved);
@@ -472,6 +486,11 @@ export class NewsroomPublisher extends WorkerEntrypoint {
   if(!response.ok)throw Error('Schedule unavailable');
   return response.json();
  }
+ async published(id){
+  if(!slug(id))return false;
+  const res=await this.env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch(PUBLIC_ORIGIN+ROUTES+'article-preview/'+id);
+  return res.ok;
+ }
  async publish(reportId,article,jpeg){
   const res=await this.env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch('https://internal.invalid/private/newsroom',{method:'POST',body:JSON.stringify({reportId,article,jpeg})});
   return res.json();
@@ -481,24 +500,28 @@ async function publishReport(store,{reportId,article,jpeg}){
  if(!/^[a-f0-9-]{36}$/.test(reportId)||!article||!slug(article.id)||typeof article.body!=='string'||/\/api\/bucsweb\/photo\//i.test(article.body))return json({error:'Invalid report.'},400);
  const key='report:'+reportId,prev=await store.get('site'),view=editorView(prev);
  const receipt=await store.get(key);
- if(receipt)return view.data.articles.some(a=>a.id===receipt.id)?json(receipt):json({error:'The original article was removed.'},409);
+ if(receipt)return view.data.articles.some(a=>a.id===receipt.id)?json({...receipt,scheduled:!visible(view.data.articles.find(a=>a.id===receipt.id))}):json({error:'The original article was removed.'},409);
  if([...view.data.articles,...view.articleTrash].some(a=>a.id===article.id))return json({error:'Article link ID already exists.'},409);
  const entry={bodyFormat:'text'};
  for(const k of ['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags'])entry[k]=article[k];
  const writes={};
  if(jpeg){
+  const photos=typeof jpeg==='string'?{coverPhoto:jpeg}:{coverPhoto:jpeg.wide,coverPortrait:jpeg.tall,coverSource:jpeg.original};
+  if(photos.coverSource)entry.coverFrames=JSON.stringify(jpeg.frames);
+  for(const [key,jpeg] of Object.entries(photos)){
   if(typeof jpeg!=='string'||jpeg.length>600000)return json({error:'Invalid photo.'},400);
   const raw=Uint8Array.from(atob(jpeg),c=>c.charCodeAt(0));
   if(raw.length<10||raw[0]!==255||raw[1]!==216||raw[2]!==255||raw.at(-2)!==255||raw.at(-1)!==217)return json({error:'Invalid JPEG.'},400);
   const id=random(16);
   writes['photo:'+id]=raw;
-  entry.coverPhoto=ROUTES+'photo/'+id;
+  entry[key]=ROUTES+'photo/'+id;
+  }
   for(const k of ['coverAlt','coverCreditTitle','coverCreditLink'])entry[k]=article[k]||'';
  }
  view.data.articles.unshift(entry);
  const invalid=validate(view.data);
  if(invalid)return json({error:invalid},400);
- const result={id:entry.id,url:PUBLIC_ORIGIN+'/story/'+entry.id};
+ const result={id:entry.id,scheduled:!visible(entry),url:PUBLIC_ORIGIN+'/story/'+entry.id};
  if(prev)writes['revision:'+String(view.version%5)]=prev;
  writes.site={...view,version:view.version+1,savedAt:new Date().toISOString()};
  writes[key]=result;

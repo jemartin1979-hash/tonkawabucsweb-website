@@ -19,7 +19,7 @@ const initialRoute=new URLSearchParams(location.search);
 const updateLiveIds=()=>{liveIds=new Set(doc.data.articles.map(a=>a.id));};
 const cleanToken=location.hash.slice(1);if(cleanToken)history.replaceState(null,'',location.pathname+location.search);
 const tabs={
- articles:['Articles',[['title','Headline'],['date','Article Date','date'],['publishedTime','Publication Time (Central, Optional)','time'],['sport','Sport Or Category','category'],['tag','Display Category'],['tags','Tags (Comma-Separated)'],['deck','Short Summary','textarea'],['headline','Optional Inside Headline'],['body','Article Body','textarea'],['link','Optional Button Link'],['action','Button Label'],['id','Article Link ID']]],
+ articles:['Articles',[['title','Headline'],['date','Article Date','date'],['publishedTime','Publication Time (Central)','time'],['sport','Sport Or Category','category'],['tag','Display Category'],['tags','Tags (Comma-Separated)'],['deck','Short Summary','textarea'],['headline','Optional Inside Headline'],['body','Article Body','textarea'],['link','Optional Button Link'],['action','Button Label'],['id','Article Link ID']]],
  games:['Game Schedules',[['title','Matchup Or Event'],['date','Date','date'],['sport','Sport','sport'],['time','Time, Status, Or Final Score'],['place','Venue Or Home / Away'],['label','Optional Display Date'],['url','Optional Event Link'],['sourceLabel','Event Link Label'],['id','Event ID']]],
  media:['Photos & Media',[['title','Title'],['sport','Sport Or Category','category'],['caption','Caption'],['image','Image URL'],['alt','Image Description For Screen Readers'],['creditTitle','Photo Credit Title (Optional)'],['creditLink','Photo Credit Link (Optional)'],['link','Optional Gallery, Video, Or Article Link'],['id','Media ID']]],
  brackets:['Brackets',[['title','Bracket Title'],['category','Sport Or Category'],['intro','Short Description'],['image','Bracket Image URL'],['alt','Image Description For Screen Readers'],['host','Host Link (If No BucsWeb Bracket)'],['id','Bracket ID']]],
@@ -82,7 +82,7 @@ function display(row){
  return [row[key]||'Untitled',row.date??(Array.isArray(row)?row[0]:'')].filter(Boolean).join(' · ');
 }
 function newRow(){
- if(section==='articles')return {id:'article-'+slug(),title:'',date:localDate(),tag:'News',sport:'community',body:''};
+ if(section==='articles')return {id:'article-'+slug(),title:'',...centralNow(),tag:'News',sport:'community',body:''};
  if(section==='games')return {id:'game-'+slug(),sport:doc.data.teams[0]?.id??'',date:localDate(),time:'Time TBD',title:''};
  if(section==='media')return {id:'media-'+slug(),sport:'community',title:''};
  if(section==='brackets')return {id:'bracket-'+slug(),title:'',category:'Tournament'};
@@ -95,13 +95,26 @@ function backup(){
  const a=document.createElement('a');const url=URL.createObjectURL(new Blob([JSON.stringify(doc.data,null,2)],{type:'application/json'}));a.href=url;a.download='bucsweb-content-backup-'+localDate()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
+function centralNow(d=new Date()){
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]));
+ return {date:parts.year+'-'+parts.month+'-'+parts.day,publishedTime:parts.hour+':'+parts.minute};
+}
+function visible(a,now=new Date()){
+ if(!a.publishedTime)return true;
+ const target=a.date+'T'+a.publishedTime,ct=centralNow(now);
+ if(ct.date!==a.date)return ct.date>a.date;
+ // The first occurrence of a repeated fall-back hour remains published.
+ const prior=centralNow(new Date(+now-3600000));
+ return [ct,prior].some(x=>x.date+'T'+x.publishedTime>=target);
+}
 async function publish(){
  const article=section==='articles'?doc.data.articles[sel]:null;
  let disabled=[];
- try{const b=document.getElementById('publish');disabled=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);for(const el of disabled)el.disabled=true;b.disabled=true;await prepareCovers(doc.data.articles);const next=await api('save',doc);doc=next;updateLiveIds();dirty=false;render();status('Published to the live website.');if(article){msg.append(nl());const a=add(msg,'a','View Published Article');a.href='/#story/'+encodeURIComponent(article.id);a.target='_blank';a.rel='noopener';}}catch(e){status(e.message,true);for(const el of disabled)el.disabled=false;const b=document.getElementById('publish');if(b)b.disabled=!dirty}
+ if(article&&(!article.date||!article.publishedTime))return status('Enter the publication date and Central time.',true);
+ try{const b=document.getElementById('publish');disabled=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);for(const el of disabled)el.disabled=true;b.disabled=true;await prepareCovers(doc.data.articles);const next=await api('save',doc);doc=next;updateLiveIds();dirty=false;render();status(article&&!visible(article)?'Scheduled for '+article.date+' at '+article.publishedTime+' Central.':'Website changes saved.');if(article&&visible(article)){msg.append(nl());const a=add(msg,'a','View Published Article');a.href='/#story/'+encodeURIComponent(article.id);a.target='_blank';a.rel='noopener';}}catch(e){status(e.message,true);for(const el of disabled)el.disabled=false;const b=document.getElementById('publish');if(b)b.disabled=!dirty}
 }
 
-function markDirty(){dirty=true;document.getElementById('publish').disabled=false;for(const b of app.querySelectorAll('.publish-local'))b.disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Publish Changes makes them live.';}
+function markDirty(){dirty=true;document.getElementById('publish').disabled=false;for(const b of app.querySelectorAll('.publish-local'))b.disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Future articles will appear at their scheduled Central time.';}
 
 function supportedPhoto(file){
  if(!file||file.size>15*1024*1024||!file.size)return false;
@@ -608,7 +621,7 @@ function render(){
  button(top,'Export Content Backup',backup);
  button(top,'Account Settings',account);
  button(top,'Sign Out',async()=>{if(dirty&&!confirm('Unsaved changes will be lost. Sign out?'))return;try{await api('logout',{});doc=null;owner=null;dirty=false;sel=-1;init();status('Signed out.')}catch(e){status(e.message,true)}});
- const tip=add(app,'p',dirty?'Unsaved changes. Publish Changes makes them live.':'Only published changes appear on the live website.');tip.className='muted';tip.id='editing-tip';
+ const tip=add(app,'p',dirty?'Unsaved changes. Future articles will appear at their scheduled Central time.':'Only published changes appear on the live website.');tip.className='muted';tip.id='editing-tip';
  const layout=div(app,'editor-layout');editorSidebar(layout);
  const shell=div(layout,'panel editor-main');if(section==='trash'){trashScreen(shell);return;}
  add(shell,'h2',tabs[section][0]);
@@ -635,11 +648,12 @@ function render(){
    ]:[];
    if(opts.length&&row[key]&&!opts.some(([v])=>v===row[key]))opts.push([row[key],row[key]]);
    const element=field(g,key,label,key==='tags'?(row.tags??[]).map(t=>t.split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ')).join(', '):row[key],opts.length?'select':kind,opts,kind==='textarea');
+   if(section==='articles'&&['date','publishedTime'].includes(key))element.required=true;
    if(section==='articles'&&key==='id')element.readOnly=true;
    if(kind==='number'){element.min='0';element.max='999';element.step='1';}
    element.oninput=()=>{row[key]=key==='tags'?[...new Set(element.value.split(',').map(v=>v.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')).filter(Boolean))]:kind==='number'?(element.value===''?null:Number(element.value)):element.value;
     if(section==='games'&&key==='date'){row.label='';row.ts=row.date;}
-    markDirty();document.getElementById('editing-tip').textContent='Unsaved changes. Publish Changes makes them live.';rowSelect.options[sel].textContent=display(row);};
+    markDirty();document.getElementById('editing-tip').textContent='Unsaved changes. Future articles will appear at their scheduled Central time.';rowSelect.options[sel].textContent=display(row);};
   }
   if(section==='articles'){const body=g.querySelector('[name="body"]');htmlControls(g,row,body);tagPicker(g,row);coverTools(shell,row);articleTools(shell,row,body);articleButtons(shell,row);}
   const controls=div(shell,'toolbar');
