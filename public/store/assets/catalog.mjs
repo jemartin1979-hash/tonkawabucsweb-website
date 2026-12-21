@@ -15,7 +15,7 @@ const discProducts = discSports.map(([id,sport]) => ({
 }));
 const ornamentDesigns = [
  ['classic','Classic Flag','Orange snowflakes surround the Buccaneer flag on white.'],
- ['softball','Softball','Optic yellow with red stitching and the Buccaneer flag.'],
+ ['softball','Softball','Optic yellow with red stitching and the orange Buccaneer flag.'],
  ['baseball','Baseball','White with red stitching and the orange Buccaneer flag.'],
  ['football','Football','A brown football with a hanging loop centered on the top laces, white stripes and the orange Buccaneer flag.'],
  ['basketball','Basketball · Bucs','Orange with black seams and the Buccaneer flag.'],

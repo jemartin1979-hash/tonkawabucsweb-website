@@ -1,4 +1,4 @@
-import {catalog,quote,listings} from './catalog.mjs?v=orn2';
+import {catalog,quote,listings} from './catalog.mjs?v=orn3';
 const store=document.body.dataset.store, key='sfd-preview-cart-v1:'+store;
 const products=catalog(store), byId=new Map(products.map(p=>[p.id,p]));
 const $=id=>document.getElementById(id), money=c=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(c/100);
@@ -47,7 +47,8 @@ function renderProducts(){
    }
    if(p.category==='ornament'){
     const asset=view==='back'?p.image:p.image.replace(/-lady$/,'');
-    img.style.backgroundImage='url("./assets/'+asset+'-v2-'+view+'.webp")';
+    const version=/-(softball|basketball)(-lady)?$/.test(asset)?'v3':'v2';
+    img.style.backgroundImage='url("./assets/'+asset+'-'+version+'-'+view+'.webp")';
     img.setAttribute('aria-label',p.name+' — '+view+' view');
     for(const button of views.children)button.setAttribute('aria-pressed',String(button.dataset.view===view));
     img.style.backgroundSize='contain';img.style.backgroundColor='#253440';img.style.filter='none';
