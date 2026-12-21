@@ -104,6 +104,8 @@ function withScheduleCorrections(data){
  // Add the sportsmanship report to published snapshots without overwriting owner edits.
  const sportsmanship=fallback.articles?.find(a=>a.id==='ossaa-basketball-sportsmanship-concerns-2026');
  if(sportsmanship&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===sportsmanship.id))out.articles=[sportsmanship,...out.articles];
+ // Correct the source attribution on older snapshots, preserving any unrelated article edits.
+ if(Array.isArray(out.articles))out.articles=out.articles.map(a=>a?.id==='ossaa-basketball-sportsmanship-concerns-2026'&&typeof a.body==='string'?{...a,body:a.body.replace("In a December 10 message to schools titled","In a message shared on Tonkawa Public Schools’ live feed titled").replace("Brian Lester, OSSAA Assistant Director, December 10, 2026, message to schools, publicly reproduced by <a href=\"https://www.okunion.k12.ok.us/vnews/display.v/ART/6b1c2d4b70dcf\">Oklahoma Union Public Schools</a>","Brian Lester, OSSAA Assistant Director, message to schools, as shared on the <a href=\"https://www.tonkawa.k12.ok.us/live-feed\">Tonkawa Public Schools Live Feed</a>")}:a);
  return out;
 }
 const articleTrash=doc=>Array.isArray(doc?.articleTrash)?doc.articleTrash:[];
