@@ -1,4 +1,4 @@
-import {catalog,quote,listings} from './catalog.mjs?v=orn3';
+import {catalog,quote,listings} from './catalog.mjs?v=orn8';
 const store=document.body.dataset.store, key='sfd-preview-cart-v1:'+store;
 const products=catalog(store), byId=new Map(products.map(p=>[p.id,p]));
 const $=id=>document.getElementById(id), money=c=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(c/100);
@@ -20,6 +20,9 @@ function renderProducts(){
   const title=node('h3','',p.label||p.name),desc=node('p','shop-muted',p.description),price=node('div','shop-price');
   
   let view='front';
+  const isOrnament=p.category==='ornament';
+  const result=node('p','ornament-result');
+  result.setAttribute('role','status');
   const views=node('div','ornament-views');
   if(p.category==='ornament'){
    views.setAttribute('role','group');views.setAttribute('aria-label',p.label+' views');
@@ -61,11 +64,18 @@ function renderProducts(){
   if(variants.length>1){
    const prompt=p.category==='ornament'?'Choose design':'Choose sport';const label=node('label','shop-variant-label',prompt);
    const select=node('select','shop-variant-select');select.dataset.cartAction='true';select.setAttribute('aria-label',prompt+' for '+(p.label||p.name));
+   if(isOrnament)select.autocomplete='off';
    for(const option of variants){const item=node('option','',option.variant);item.value=option.id;select.append(item);}
-   select.addEventListener('change',()=>{p=byId.get(select.value);paint();});label.append(select);details.append(label);
+   select.addEventListener('change',()=>{p=byId.get(select.value);view='front';result.textContent='';paint();});label.append(select);
+   if(isOrnament)details.insertBefore(label,views);else details.append(label);
   }
-  const add=action('Add to cart',()=>{if(paymentLocked)return;change(p.id,(cart[p.id]||0)+1);$('shop-status').textContent=p.name+' added to cart';$('cart-open').setAttribute('aria-label','Cart, '+Object.values(cart).reduce((a,b)=>a+b,0)+' items');});add.dataset.cartAction='true';add.disabled=paymentLocked;
-  details.append(price,node('p','shop-image-note',p.fulfillment==='prototype'?'Concept preview · Fit and final production cost pending tests':'Design preview · Approx. assembled dimensions · Made to order'),add);paint();card.append(photo,details);(p.category==='ornament'&&ornamentRoot?ornamentRoot:p.category==='sports-disc'&&discRoot?discRoot:root).append(card);
+  const add=action('Add to cart',()=>{if(paymentLocked)return;
+   const selected=p;
+   if((cart[selected.id]||0)>=20){if(isOrnament)result.textContent='Cart limit reached for this design (20).';return;}
+   change(selected.id,(cart[selected.id]||0)+1);
+   if(isOrnament)result.textContent='Added '+selected.name+' to cart.';
+   $('shop-status').textContent=p.name+' added to cart';$('cart-open').setAttribute('aria-label','Cart, '+Object.values(cart).reduce((a,b)=>a+b,0)+' items');});add.dataset.cartAction='true';add.disabled=paymentLocked;
+  details.append(price,node('p','shop-image-note',p.fulfillment==='prototype'?'Concept preview · Fit and final production cost pending tests':'Design preview · Approx. assembled dimensions · Made to order'),add);if(isOrnament)details.append(result);paint();card.append(photo,details);(p.category==='ornament'&&ornamentRoot?ornamentRoot:p.category==='sports-disc'&&discRoot?discRoot:root).append(card);
  }
 }
 function renderCart(){

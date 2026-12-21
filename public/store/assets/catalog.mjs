@@ -21,14 +21,14 @@ const ornamentDesigns = [
  ['basketball','Basketball · Bucs','Orange with black seams and the Buccaneer flag.'],
  ['basketball-lady','Basketball · Lady Bucs','Orange with black seams and the Buccaneer flag.']
 ];
-const ornaments = [['flat','Flat',1000],['globe','Globe',1500]].flatMap(([style,title,price]) =>
+const ornaments = [['flat','Round',1000],['globe','Globe',1500]].flatMap(([style,title,price]) =>
  ornamentDesigns.map(([design,variant,detail]) => ({
   id:'ornament-'+style+'-'+design, sku:'BUCS-ORN-'+style.toUpperCase()+'-'+design.toUpperCase(),
   category:'ornament',group:'ornament-'+style,label:title+' Christmas Ornament',variant,
   name:variant+' '+title+' Christmas Ornament',price,stores:['bucsweb'],
   image:'ornament-'+style+'-'+design,style,fulfillment:'prototype',
   dimensions:{width:3,height:design==='football'?2.37:3.45},
-  description:detail+' The back reads “'+(['softball','basketball-lady'].includes(design)?'GO LADY BUCS':'GO BUCS')+'”.'
+  description:(style==='flat'?'Flat, two-sided ornament. ':'Hollow, three-dimensional ornament. ')+detail+' The back reads “'+(['softball','basketball-lady'].includes(design)?'GO LADY BUCS':'GO BUCS')+'”.'
  })));
 export const products = Object.freeze([
  ...ornaments,
