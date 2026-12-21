@@ -221,6 +221,7 @@ body.homepage{background:#f7f7f5;color:#171717}
 .story-share-status:not(:empty){flex-basis:100%;color:var(--muted);font-size:.85rem}
 .story-share-copy{flex-basis:100%;min-width:0;padding:.45rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:5px}
 .story-share-copy[hidden]{display:none}
+.live-list{display:grid;gap:.65rem;margin:.7rem 0}.front-panel .live-list{margin:.65rem .7rem 0}.live-game{background:#1b1816;color:#fff;border:1px solid #624129;border-radius:.65rem;padding:.7rem .85rem;font-size:.88rem;overflow-wrap:anywhere}.live-game strong{color:#ff903f;margin-right:.35rem}.live-game small{color:#d2c6bc}.live-team{display:flex;align-items:center;justify-content:space-between;font-weight:700;gap:.6rem}.live-team b{font-size:1.36rem;font-variant-numeric:tabular-nums;color:#ffac62}.live-game p{margin:.25rem 0}
 </style>
 </head>
 <body>
@@ -718,10 +719,68 @@ function individualLink(date,stage){
 }
 function individualPage(st){
  const tables=individualTables(st);if(!tables)return notFound();
- const score=scores.find(([date,stage])=>resultTarget(date,stage)==='#results/'+encodeURIComponent(st.id));
+ const score=compiledScores().find(([date,stage])=>resultTarget(date,stage)==='#results/'+encodeURIComponent(st.id));
  return intro(score?score[1]:'Meet Results','Individual Results',score?score[0]+' · '+score[2]:st.title)+
   '<article class="card score-feature">'+tables+'<div class="actions">'+btn('#story/'+encodeURIComponent(st.id),'Full Recap')+btn('#scores','Recent Scores',true)+'</div></article>';
 }
+let boards=cms?.publicBoards||[];
+const scoreDay=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).replace(/^([A-Za-z]{3}) /,'$1. ');
+function compiledScores(){
+ const finals=boards.filter(x=>x.phase==='Final').map(x=>[scoreDay(x.date),textSafe(x.label+' · '+x.title),x.mode==='meet'?textSafe(x.result):'Tonkawa '+x.a+', '+textSafe(x.opponent)+' '+x.b]);
+ const manual=scores.filter(([day,stage,result])=>!boards.some(x=>{
+  if(Date.parse(day)!==Date.parse(scoreDay(x.date))||stage.split(' · ')[0]!==textSafe(x.label))return false;
+  if(x.mode==='meet')return x.title.split(' / ').some(name=>stage.includes(textSafe(name)));
+  return result.split(', ').some(t=>t.replace(/ [0-9]+$/,'').toLowerCase()===textSafe(x.opponent).toLowerCase());
+ }));
+ return [...finals,...manual].sort((a,b)=>Date.parse(b[0])-Date.parse(a[0]));
+}
+function liveCards(){
+ const active=boards.filter(x=>x.phase!=='Final');
+ if(!active.length)return '';
+ return '<div class="live-list" aria-live="polite">'+active.map(x=>'<article class="live-game"><div><strong>● LIVE</strong> '+textSafe(x.label)+' · '+textSafe(x.phase)+'</div>'+
+ (x.mode==='meet'?'<b>'+textSafe(x.title)+'</b><p>'+textSafe(x.result)+'</p>':'<div class="live-team">Tonkawa <b>'+x.a+'</b></div><div class="live-team"><span>'+textSafe(x.opponent)+'</span><b>'+x.b+'</b></div>')+
+ '<small>Updated '+new Date(x.saved).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'})+' CT</small></article>').join('')+'</div>';
+}
+function scorePage(){
+ const rows=compiledScores();
+ return liveCards()+intro('Scoreboard','Recent Scores','')+(rows.length?'<div class="schedule-list">'+rows.map(([date,stage,score])=>'<article class="card event schedule-event"><div>'+date+'</div><div><h3>'+score+'</h3><p>'+stage+'</p>'+individualLink(date,stage)+'</div></article>').join('')+'</div>':blank('No Recent Scores',''))+'<div class="actions">'+btn('#schedule','View Schedules',true)+'</div>';
+}
+function refreshBoards(next){
+ if(!Array.isArray(next)||JSON.stringify(boards)===JSON.stringify(next))return;
+ boards=next;
+ const rail=v.querySelector('.front-rail');
+ if(rail)rail.outerHTML=home(true);
+ const panel=v.querySelector('[data-score-page]');
+ if(panel)panel.innerHTML=scorePage();
+}
+let channel=null,scoreTimer;
+function listenScores(){
+ clearTimeout(scoreTimer);
+ if(document.hidden||!v.querySelector('.front-rail,[data-score-page]')){
+  const old=channel;channel=null;old?.close();return;
+ }
+ if(channel)return;
+ const retry=async()=>{
+  try{
+   const res=await fetch('/api/bucsweb/live-scores',{cache:'no-store',signal:AbortSignal.timeout(6000)});
+   if(res.ok&&!channel)refreshBoards(await res.json());
+  }catch{}
+  if(!channel&&!document.hidden)scoreTimer=setTimeout(listenScores,5000);
+ };
+ try{
+  const socket=new WebSocket('wss://'+location.host+'/api/bucsweb/live-scores');
+  channel=socket;
+  socket.onmessage=e=>{
+   if(channel!==socket)return;
+   const msg=JSON.parse(e.data);
+   refreshBoards(msg.update?[msg.update,...boards.filter(x=>x.key!==msg.update.key)]:msg);
+  };
+  socket.onclose=()=>{if(channel===socket){channel=null;retry();}};
+ }catch{retry();}
+}
+document.addEventListener('visibilitychange',listenScores);
+window.addEventListener('pageshow',listenScores);
+window.addEventListener('pagehide',()=>{clearTimeout(scoreTimer);const old=channel;channel=null;old?.close()});
 function scoreboardCard([date,stage,score]){
  const result=String(score).match(/^(.+?)\s+(\d+)\s*,\s*(.+?)\s+(\d+)$/);
  const row=(name,n,winner)=>'<span class="score-team'+(winner?' winner':'')+'"><span>'+name+'</span><b>'+n+'</b></span>';
@@ -741,18 +800,19 @@ function storySlider(head,label='Featured Stories',heading='h1'){
  const slides=head.map((s,i)=>'<article class="feature-slide"'+(i?' hidden inert':'')+'>'+featureArt(s)+'<div class="feature-copy"><p class="feature-tag">'+s.tag.split(/\s+[·•]\s+/)[0]+'</p><'+heading+' class="feature-title"><a href="#story/'+escapeHTML(s.id)+'">'+s.title+'</a></'+heading+'><a class="feature-link" href="#story/'+escapeHTML(s.id)+'">Read Story <span aria-hidden="true">›</span></a></div></article>').join('');
  return '<section class="front-feature" aria-label="'+escapeHTML(label)+'" aria-roledescription="carousel">'+slides+(head.length>1?'<div class="feature-controls" role="group" aria-label="Choose A Featured Story">'+head.map((s,i)=>'<button type="button" data-front-slide="'+i+'" aria-pressed="'+(i===0)+'" aria-label="Show Story '+(i+1)+'"><span></span></button>').join('')+'<button type="button" class="feature-play" aria-label="Pause Featured Stories">Pause</button></div>':'')+'</section>';
 }
-function home(){
+function home(railOnly=false){
  const latest=orderedStories(), head=latest.slice(0,4);
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(({type,value})=>[type,value]));
  const parts={day:p.year+'-'+p.month+'-'+p.day,minute:+p.hour*60+(+p.minute)};
  const wrestlingUpcoming=[['Boys Wrestling',boysWrestling],['Girls Wrestling',girlsWrestling]].flatMap(([category,rows])=>rows.map(([date,op,time,place])=>({date,label:dateLabel(date),title:place==='Away'?'Tonkawa At '+op:place==='Home'?op+' At Tonkawa':op,time,place,sport:'wrestling',category}))).filter(e=>!allFixtures.some(f=>f.sport==='wrestling'&&f.date===e.date&&f.title===e.title));
  const minutes=e=>{const m=localTime(e.time).match(/^(\d{1,2}):(\d{2})\s*([ap])\.?m\.?$/i);return m?(+m[1]%12+(m[3].toLowerCase()==='p'?12:0))*60+(+m[2]):1440;};
- const candidates=[...allFixtures,...wrestlingUpcoming].filter(e=>!/Postponed|Cancel|^Final/i.test(e.time)&&fixtureNow(e,parts)).sort((a,b)=>a.date.localeCompare(b.date)||minutes(a)-minutes(b));
+ const candidates=[...allFixtures,...wrestlingUpcoming].filter(e=>!boards.some(x=>x.key==="game:"+e.id||e.sport==="wrestling"&&e.date===x.date&&x.label===e.category&&e.title.includes(textSafe(x.title)))&&!/Postponed|Cancel|^Final/i.test(e.time)&&fixtureNow(e,parts)).sort((a,b)=>a.date.localeCompare(b.date)||minutes(a)-minutes(b));
  const upcoming=candidates.slice(0,candidates[2]?.date===candidates[0]?.date?3:2);
- const recent=[...scores].sort((a,b)=>(Date.parse(b[0])||0)-(Date.parse(a[0])||0)).slice(0,2);
+ const recent=compiledScores().slice(0,2);
  const highlighted=latest.filter(s=>tagged(s,'highlight')||tagged(s,'spotlight')).slice(0,3);
  const section=(title,link,cta)=>'<div class="front-section"><h2>'+title+'</h2><span aria-hidden="true"></span><a href="'+link+'">'+cta+'</a></div>';
- const rail='<aside class="front-rail" aria-label="Scores and upcoming games"><section class="front-panel"><h2>Buc Scoreboard</h2>'+(recent.length?recent.map(scoreboardCard).join(''):'<p class="rail-empty">No Recent Scores</p>')+'<a class="rail-more" href="#scores">All Scores</a></section><section class="front-panel upcoming-panel"><h2>Up Next</h2>'+(upcoming.length?upcoming.map(e=>'<a class="next-game" href="#sport/'+escapeHTML(e.sport)+'/schedule"><strong>'+e.title+'</strong><span>'+e.label+' · '+localTime(e.time)+'</span><span>'+escapeHTML(e.category||sports[e.sport]||'')+(e.place?' · '+e.place:'')+'</span></a>').join(''):'<p class="rail-empty">No Upcoming Games Listed</p>')+'<a class="rail-more" href="#schedule">Full Schedule</a></section></aside>';
+ const rail='<aside class="front-rail" aria-label="Scores and upcoming games"><section class="front-panel"><h2>Buc Scoreboard</h2>'+liveCards()+(recent.length?recent.map(scoreboardCard).join(''):'<p class="rail-empty">No Recent Scores</p>')+'<a class="rail-more" href="#scores">All Scores</a></section><section class="front-panel upcoming-panel"><h2>Up Next</h2>'+(upcoming.length?upcoming.map(e=>'<a class="next-game" href="#sport/'+escapeHTML(e.sport)+'/schedule"><strong>'+e.title+'</strong><span>'+e.label+' · '+localTime(e.time)+'</span><span>'+escapeHTML(e.category||sports[e.sport]||'')+(e.place?' · '+e.place:'')+'</span></a>').join(''):'<p class="rail-empty">No Upcoming Games Listed</p>')+'<a class="rail-more" href="#schedule">Full Schedule</a></section></aside>';
+ if(railOnly===true)return rail;
  const feature=storySlider(head)||intro('Buc Country','Tonkawa BucsWeb','Independent coverage of Tonkawa sports and school activities.');
  const card=s=>'<a class="front-story" href="#story/'+escapeHTML(s.id)+'"><div class="story-thumb">'+featureArt(s)+'</div><p>'+s.tag.split(/\s+[·•]\s+/)[0]+'</p><h3>'+s.title+'</h3></a>';
  const garber='<div class="note"><h2>Garber Tournament Brackets</h2><div class="actions">'+btn('#brackets','BucsWeb Bracket')+src(HOST,'Official Host Bracket')+'</div></div>';
@@ -1038,7 +1098,7 @@ function show(move=true){
  results:()=>individualPage(st),
  story:()=>st?storyMarkup(st):notFound(),
  page:()=>custom?storyMarkup({tag:'BucsWeb',title:textSafe(custom.title),deck:textSafe(custom.intro),body:custom.body||'',link:custom.link,action:textSafe(custom.action)}):notFound(),
- scores:()=>intro('Scoreboard','Recent Scores','')+(scores.length?'<div class="schedule-list">'+[...scores].sort((a,b)=>(Date.parse(b[0])||0)-(Date.parse(a[0])||0)).map(([date,stage,score])=>'<article class="card event schedule-event"><div>'+date+'</div><div><h3>'+score+'</h3><p>'+stage+'</p>'+individualLink(date,stage)+'</div></article>').join('')+'</div>':blank('No Recent Scores',''))+'<div class="actions">'+btn('#schedule','View Schedules',true)+'</div>',
+ scores:()=>'<div data-score-page>'+scorePage()+'</div>',
  athletes:()=>athleteView(arg||'all'),
  photos:()=>intro('Buc Country','Photos &amp; Media','Game galleries, BucsWeb graphics, and videos from across Tonkawa sports.')+mediaGrid(''),
  community:()=>intro('Buc Country','Community','Help BucsWeb cover more games, activities, and people across Tonkawa.')+grid([storyCard(stories.find(s=>s.id==='volunteers')),card('Submit A Tip','Send Scores, Photos &amp; Notes','Include the sport, date, opponent, and score or caption. Only send photos you have permission to share.','mailto:tonkawabucsweb@gmail.com','Email BucsWeb'),card('School Events','Beyond Varsity','See the school calendar for activities and events around Tonkawa.','https://www.tonkawa.k12.ok.us/events','View School Calendar')]),
@@ -1049,6 +1109,7 @@ function show(move=true){
  stopFront();
  v.innerHTML=(Object.hasOwn(views,key)?views[key]:notFound)();
  refreshArticleOwnerUI();
+ listenScores();
  if(v.querySelector('.front-feature'))initFront();
  document.title=(key==='sport'?(Object.hasOwn(sports,arg.split('/')[0])?sports[arg.split('/')[0]]:'Preview'):key==='story'?(st?.title||'Preview'):pageNames[key]||'Preview')+' | Tonkawa BucsWeb';
  for(const a of document.querySelectorAll('nav a')){if(a.getAttribute('href')==='#'+raw)a.setAttribute('aria-current','page');else if(!a.closest('.sport-submenu'))a.removeAttribute('aria-current');}

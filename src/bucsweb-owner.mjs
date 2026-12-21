@@ -281,7 +281,16 @@ export default {async fetch(req,env){
 }};
 export class BucsWebEditor {
  constructor(ctx){this.ctx=ctx;this.db=ctx.storage}
+ webSocketMessage(ws){ws.close(1008,'Read only');}
+ webSocketClose(ws,code,reason){try{ws.close(code,reason)}catch{}}
+ webSocketError(ws){try{ws.close(1011)}catch{}}
  async fetch(req){
+  if(req.method==='POST'&&req.url==='https://internal.invalid/private/scoreboard'){
+   const {key,change}=await req.json();
+   if(typeof key!=='string'||!key||key.length>700)return json({error:'Invalid game.'},400);
+   if(!change)return json({recent:await this.db.get('board:'+key)||[]});
+   return this.ctx.blockConcurrencyWhile(()=>saveBoard(this,key,change));
+  }
   if(req.method==='GET'&&req.url==='https://internal.invalid/private/schedule'){
    const {data}=editorView(await this.db.get('site'));
    return json(Object.fromEntries(['games','football','softball','boysWrestling','girlsWrestling','boysCrossCountry','girlsCrossCountry'].map(k=>[k,data[k]||[]])));
@@ -291,7 +300,17 @@ export class BucsWebEditor {
    return this.ctx.blockConcurrencyWhile(()=>publishReport(this.db,payload));
   }
   const now=Date.now(),url=new URL(req.url),action=url.pathname.slice(ROUTES.length);
-  if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,articles:site.data.articles.map(({coverFrames,...article})=>article),deletedArticleIds:site.articleTrash.map(a=>a.id)});}
+  if(req.method==='GET'&&action==='live-scores'){
+   if(req.headers.get('Upgrade')?.toLowerCase()==='websocket'){
+    if(!['https://tonkawabucsweb.com','https://www.tonkawabucsweb.com'].includes(req.headers.get('Origin')))return fail('Invalid origin.',403);
+    const [client,server]=Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);
+    server.send(JSON.stringify(await publicBoards(this.db)));
+    return new Response(null,{status:101,webSocket:client});
+   }
+   return json(await publicBoards(this.db));
+  }
+  if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,publicBoards:await publicBoards(this.db),articles:site.data.articles.map(({coverFrames,...article})=>article),deletedArticleIds:site.articleTrash.map(a=>a.id)});}
   if(req.method==='GET'&&action.startsWith('article-preview/')){
    const id=action.slice('article-preview/'.length);
    if(!slug(id))return fail('Article not found.',404);
@@ -444,6 +463,10 @@ export class BucsWebEditor {
 
 // Only available to a Worker with a named service binding. No public publish route.
 export class NewsroomPublisher extends WorkerEntrypoint {
+ async scoreboard(key,change=null){
+  const response=await this.env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch('https://internal.invalid/private/scoreboard',{method:'POST',body:JSON.stringify({key,change})});
+  return response.json();
+ }
  async schedule(){
   const response=await this.env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch('https://internal.invalid/private/schedule');
   if(!response.ok)throw Error('Schedule unavailable');
@@ -481,4 +504,25 @@ async function publishReport(store,{reportId,article,jpeg}){
  writes[key]=result;
  await store.put(writes);
  return json(result);
+}
+
+async function saveBoard(editor,key,{event,update,actor}){
+ const {db,ctx}=editor;
+ const recent=await db.get('board:'+key)||[];
+ if(!update||!Number.isSafeInteger(update.revision)||update.revision<0||event?.key!==key||!['meet','game'].includes(update.mode))return json({error:'Invalid score.'},400);
+ if(recent.length&&recent[0].revision!==update.revision)return json({error:'A newer update exists. Reload before saving again.'},409);
+ const {date,label,title}=event;
+ const {phase,mode,a,b,opponent,result}=update;
+ const saved=new Date().toISOString(),revision=update.revision+1;
+ const row={revision,saved,actor,payload:JSON.stringify(update)};
+ const item={key,date,label,title,phase,mode,saved,...(mode==='game'?{a,b,opponent}:{result})};
+ await db.put({['board:'+key]:[row,...recent.slice(0,11)],['public-score:'+key]:item});
+ const message=JSON.stringify({update:item});
+ for(const socket of ctx.getWebSockets()){try{socket.send(message)}catch{}}
+ return json({revision,saved});
+}
+
+async function publicBoards(db){
+ const rows=await db.list({prefix:'public-score:'});
+ return [...rows.values()].sort((a,b)=>b.saved.localeCompare(a.saved));
 }
