@@ -200,7 +200,7 @@ const shareDefaults={
  wrestling:['/media/share-wrestling.jpg','/media/tonkawa-wrestling-mat.webp','Tonkawa wrestling mat'],
  basketball:['/media/share-basketball.jpg','/media/tonkawa-basketball-court.webp','Tonkawa basketball court'],
  football:['/media/share-football.jpg','/media/tonkawa-football-field.webp','Buccaneer Field'],
- community:['/share-live.png','/share-live.png','Tonkawa BucsWeb']
+ community:['/share-tonkawa.png','/share-tonkawa.png','Tonkawa BucsWeb']
 };
 const escapeMeta=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const plainMeta=v=>String(v??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();

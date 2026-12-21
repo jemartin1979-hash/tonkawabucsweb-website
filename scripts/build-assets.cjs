@@ -2,20 +2,43 @@ const sharp = require('sharp');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const out = path.join(__dirname, '..', 'public');
-const icon = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180"><rect width="180" height="180" rx="25" fill="#101010"/><rect x="8" y="8" width="164" height="164" rx="20" fill="none" stroke="#ff781d" stroke-width="5"/><path fill="#ff781d" fill-rule="evenodd" d="M50 35H103Q135 35 135 63Q135 79 118 87Q143 94 143 117Q143 146 109 146H50ZM74 57V78H100Q111 78 111 67Q111 57 100 57ZM74 98V124H106Q118 124 118 111Q118 98 106 98Z" transform="translate(-1 0) skewX(-6) translate(9 0)"/></svg>`;
-const share = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><defs><radialGradient id="bg"><stop stop-color="#24201e"/><stop offset="1" stop-color="#101010"/></radialGradient><pattern id="lines" width="30" height="30" patternUnits="userSpaceOnUse" patternTransform="rotate(56)"><path d="M0 0V30" stroke="#ffffff" stroke-opacity=".025"/></pattern></defs><rect width="1200" height="630" fill="url(#bg)"/><rect width="1200" height="630" fill="url(#lines)"/><path d="M0 5H1200M0 625H1200" stroke="#ff781d" stroke-width="10"/><path d="M145 0L0 360M195 0L0 490M245 0L0 620M1200 430L1120 630M1200 555L1170 630" stroke="#49301d" stroke-width="2" opacity=".8"/><g text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif"><text x="600" y="71" font-size="24" font-weight="600" fill="#ff781d">WELCOME TO BUC COUNTRY</text><text x="600" y="164" font-size="65" font-weight="900" letter-spacing="3" fill="white">TONKAWA</text><text x="600" y="304" font-size="146" font-weight="900" font-style="italic" fill="#75310b">BUCSWEB</text><text x="600" y="297" font-size="146" font-weight="900" font-style="italic" fill="#ff781d">BUCSWEB</text><path d="M241 356H972L959 362H228Z" fill="#ff781d"/><text x="600" y="417" font-size="35" font-weight="800" fill="white">A New Online Home For Buc Country</text><text x="600" y="483" font-size="32" font-weight="800" fill="#ff781d">COMING SOON</text><text x="600" y="545" font-size="25" font-weight="600" fill="#bdbdbd">TonkawaBucsWeb.com</text><text x="600" y="592" font-size="23" font-weight="800" font-style="italic" fill="#ff781d">TOGETHER</text></g></svg>`;
+async function branding(){
+ const flag=await fs.readFile(path.join(out,'tonkawa-flag.png'));
+ const write=(name,data)=>fs.writeFile(path.join(out,name),data);
+ const icon=size=>sharp(flag).resize(size,size,{fit:'contain',background:'#00000000'}).png().toBuffer();
+ const icons=await Promise.all([16,32,48].map(icon));
+ const header=Buffer.alloc(6+16*icons.length);
+ header.writeUInt16LE(1,2);header.writeUInt16LE(icons.length,4);
+ let offset=header.length;
+ icons.forEach((png,i)=>{
+  const p=6+i*16;
+  header[p]=header[p+1]=[16,32,48][i];
+  header.writeUInt16LE(1,p+4);header.writeUInt16LE(32,p+6);
+  header.writeUInt32LE(png.length,p+8);header.writeUInt32LE(offset,p+12);offset+=png.length;
+ });
+ for(const name of ['favicon.ico','bucsweb-tab.ico'])await write(name,Buffer.concat([header,...icons]));
+ await write('favicon-32.png',icons[1]);
+ await write('apple-touch-icon.png',await icon(180));
+ const svg=(png,w,h)=>'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'"><image width="'+w+'" height="'+h+'" xlink:href="data:image/png;base64,'+png.toString('base64')+'"/></svg>';
+ const {width,height}=await sharp(flag).metadata();
+ await write('bucsweb-flag.svg',svg(flag,width,height));
+ await write('bucsweb-tab.svg',svg(await icon(96),96,96));
+ const card=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
+ <rect width="1200" height="630" fill="#181614"/><path d="M0 6H1200M0 624H1200" stroke="#ff7200" stroke-width="12"/>
+ <g font-family="DejaVu Sans, sans-serif" font-weight="bold" text-anchor="middle">
+ <text x="802" y="225" font-size="56" letter-spacing="9" fill="white">TONKAWA</text>
+ <text x="802" y="345" font-size="116" fill="#ff7200">BUCSWEB</text>
+ <text x="802" y="426" font-size="29" fill="white">Scores, Schedules, and Stories</text></g></svg>`);
+ const logo=await sharp(flag).resize(410).png().toBuffer();
+ const social=await sharp(card).composite([{input:logo,left:40,top:120}]).png({palette:true}).toBuffer();
+ for(const name of ['share-live.png','share.png','share-tonkawa.png'])await write(name,social);
+}
 async function main() {
  await fs.mkdir(out,{recursive:true});
  // Social crawlers are most reliable with JPEG; reuse the actual homepage art.
  for (const [sport,filename] of Object.entries({wrestling:'tonkawa-wrestling-mat.webp',basketball:'tonkawa-basketball-court.webp',football:'tonkawa-football-field.webp'})) {
   await sharp(path.join(out,'media',filename)).resize(1200,630,{fit:'cover',position:'centre'}).jpeg({quality:86}).toFile(path.join(out,'media','share-'+sport+'.jpg'));
  }
- await sharp(Buffer.from(share)).png().toFile(path.join(out,'share.png'));
- await sharp(Buffer.from(icon)).resize(180,180).png().toFile(path.join(out,'apple-touch-icon.png'));
- const png = await sharp(Buffer.from(icon)).resize(32,32).png().toBuffer();
- await fs.writeFile(path.join(out,'favicon-32.png'),png);
- const header=Buffer.alloc(22);
- header.writeUInt16LE(1,2);header.writeUInt16LE(1,4);header[6]=32;header[7]=32;header.writeUInt16LE(1,10);header.writeUInt16LE(32,12);header.writeUInt32LE(png.length,14);header.writeUInt32LE(22,18);
- await fs.writeFile(path.join(out,'favicon.ico'),Buffer.concat([header,png]));
+ await branding();
 }
 main().catch(err=>{console.error(err);process.exitCode=1;});
