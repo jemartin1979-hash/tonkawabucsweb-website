@@ -76,3 +76,8 @@
 .shop-product-image.image-disc-soccer{background-image:url("disc-soccer.webp")}
 .shop-product-image.image-disc-pack{background-image:url("disc-pack.webp")}
 @media(max-width:465px){.shop-sports-section .shop-products{grid-template-columns:1fr}}
+
+.ornament-views{display:flex;gap:.4rem;flex-wrap:wrap}
+.ornament-view{font:inherit;font-size:.9rem;font-weight:700;cursor:pointer;border:1px solid currentColor;color:inherit;background:transparent;border-radius:99px;min-height:36px;padding:.25rem 1rem}
+.ornament-view[aria-pressed=true]{background:#ff791f;border-color:#ff791f;color:#171410}
+.ornament-view:focus-visible{outline:3px solid currentColor;outline-offset:2px}

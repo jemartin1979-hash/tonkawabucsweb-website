@@ -1,4 +1,4 @@
-import {catalog,quote,listings} from './catalog.mjs';
+import {catalog,quote,listings} from './catalog.mjs?v=orn2';
 const store=document.body.dataset.store, key='sfd-preview-cart-v1:'+store;
 const products=catalog(store), byId=new Map(products.map(p=>[p.id,p]));
 const $=id=>document.getElementById(id), money=c=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(c/100);
@@ -12,13 +12,22 @@ window.addEventListener('beforeunload',e=>{if(paymentLocked){e.preventDefault();
 function entries(){return Object.entries(cart).map(([id,quantity])=>({id,quantity}))}
 function change(id,q){if(!byId.has(id)||paymentLocked)return;checkoutGeneration++;if(q<=0)delete cart[id];else cart[id]=Math.min(q,20);save();renderCart();$('checkout-panel').hidden=true;$('shop-status').textContent='';}
 function renderProducts(){
- const root=$('products'), discRoot=$('disc-products');const ornamentRoot=$('ornament-products');ornamentRoot?.replaceChildren();root.replaceChildren();discRoot?.replaceChildren();const groups=listings(store);$('catalog-count').textContent=groups.filter(g=>g[0].category==='ornament').length+' styles · 5 designs each';
+ const root=$('products'), discRoot=$('disc-products');const ornamentRoot=$('ornament-products');ornamentRoot?.replaceChildren();root.replaceChildren();discRoot?.replaceChildren();const groups=listings(store);$('catalog-count').textContent=groups.filter(g=>g[0].category==='ornament').length+' styles · 6 choices each';
  if(!products.length){const empty=node('section','shop-empty');empty.append(node('h3','','No products available yet'),node('p','shop-muted','Our first products will appear here once the workshop collection is ready.'),Object.assign(node('a','btn primary','Contact Salt Fork Digital'),{href:'https://saltforkdigital.com/contact'}));root.append(empty);return;}
  for(const variants of groups){
   let p=variants[0];const card=node('article','shop-card card'),photo=node('div','shop-product-photo'),img=node('div','shop-product-image'),measure=node('div','shop-dimensions'),details=node('div','shop-card-body');
   img.setAttribute('role','img');photo.append(img,measure);
   const title=node('h3','',p.label||p.name),desc=node('p','shop-muted',p.description),price=node('div','shop-price');
   
+  let view='front';
+  const views=node('div','ornament-views');
+  if(p.category==='ornament'){
+   views.setAttribute('role','group');views.setAttribute('aria-label',p.label+' views');
+   for(const side of p.style==='globe'?['front','back','top']:['front','back']){
+    const b=action(side[0].toUpperCase()+side.slice(1),()=>{view=side;paint()},'ornament-view');
+    b.dataset.view=side;views.append(b);
+   }
+  }
   function paint(){
    img.replaceChildren();measure.replaceChildren();measure.className='shop-dimensions';img.className='shop-product-image image-'+p.image;img.setAttribute('aria-label',p.name+' — design rendering');desc.textContent=p.description;price.replaceChildren(node('strong','',money(p.price)));if(p.compareAt)price.append(node('s','shop-muted',money(p.compareAt)),node('span','shop-save','Save '+money(p.compareAt-p.price)));
    const sizeText=d=>d.width.toFixed(1)+'″ W × '+d.height.toFixed(1)+'″ H';
@@ -37,14 +46,17 @@ function renderProducts(){
     measure.setAttribute('aria-label','Approximate assembled dimensions of each plaque');
    }
    if(p.category==='ornament'){
-    img.style.backgroundImage='url("./assets/'+p.image+'.webp")';
-    img.style.backgroundSize='contain';img.style.backgroundColor='#273b42';img.style.filter='none';
+    const asset=view==='back'?p.image:p.image.replace(/-lady$/,'');
+    img.style.backgroundImage='url("./assets/'+asset+'-v2-'+view+'.webp")';
+    img.setAttribute('aria-label',p.name+' — '+view+' view');
+    for(const button of views.children)button.setAttribute('aria-pressed',String(button.dataset.view===view));
+    img.style.backgroundSize='contain';img.style.backgroundColor='#253440';img.style.filter='none';
    }
    if(p.image==='all-classic'){
     for(const part of p.components){const preview=node('div','bundle-part image-'+byId.get(part).image);preview.setAttribute('aria-hidden','true');img.append(preview);}
    }
   }
-  details.append(title,desc);
+  details.append(title);if(p.category==='ornament')details.append(views);details.append(desc);
   if(variants.length>1){
    const prompt=p.category==='ornament'?'Choose design':'Choose sport';const label=node('label','shop-variant-label',prompt);
    const select=node('select','shop-variant-select');select.dataset.cartAction='true';select.setAttribute('aria-label',prompt+' for '+(p.label||p.name));
