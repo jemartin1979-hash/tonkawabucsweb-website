@@ -52,6 +52,17 @@ function withClevelandBoysFinal(data){
    ?[r[0],r[1],'Final · '+result,...r.slice(3)]:r);
  if(Array.isArray(data.scores)&&!data.scores.some(r=>/^Dec\.? 1[89], 2026$/.test(r?.[0])&&/boys wrestling/i.test(r[1])&&event.test(r[1]+' '+r[2])))
   out.scores=[['Dec. 19, 2026','Boys Wrestling · Joe Cole / Cleveland Classic',result],...data.scores];
+ // FloWrestling 16554232 (girls, Dec 17) and 16553611 (boys, Dec 19).
+ // Preserve later edited results, and keep one scoreboard entry per event.
+ const girls='Mid High 6th (61.5 pts) · High School 8th (41 pts) · Combined 7th (102.5 pts)';
+ const boys='Mid High 4th (164.5 pts) · High School 9th (60 pts) · Combined 6th (224.5 pts)';
+ if(out.scores)out.scores=out.scores.map(r=>{
+  if(r[0]==='Dec. 17, 2026'&&r[1]==='Girls Wrestling · Cleveland Classic'&&r[2]==='High School: 8th (41 pts); Junior High: 6th (61.5 pts)')return [r[0],r[1],girls];
+  if(r[0]==='Dec. 19, 2026'&&r[1]==='Boys Wrestling · Joe Cole / Cleveland Classic'&&r[2]===result)return [r[0],r[1],boys];
+  return r;
+ });
+ if(out.girlsWrestling)out.girlsWrestling=out.girlsWrestling.map(r=>r[0]==='2026-12-17'&&event.test(r[1])&&r[2]==='Final · HS 8th (41 pts); JH 6th (61.5 pts)'?
+  [r[0],r[1],'Final · HS 8th (41 pts) · JH 6th (61.5 pts) · Combined 7th (102.5 pts)',r[3],r[4]||'both']:r);
  return out;
 }
 try { fallback=withClevelandBoysFinal(seed); } catch {}
