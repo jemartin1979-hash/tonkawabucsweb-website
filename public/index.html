@@ -352,6 +352,10 @@ const basketballFixtures=regularBasketball.flatMap(([day,op,g,b,site,bs])=>[['gi
  return {sport,date,label:dateLabel(date),time:postponed?'Postponed':isTBD?'Time TBD':time.startsWith('Final')?time:time+' p.m. CT',ts:date,title:place==='Away'?'Tonkawa At '+op:op,place:garber?'Garber High School · Opponent And Time Depend On Bracket':place,url:garber?HOST:null,sourceLabel:garber?'Host Bracket':null};
 }));
 const softball2026=cmsRows("softball",[["08-11","Pawhuska","Home",4,7],["08-13","At Morrison","Away",12,14],["08-14","At Frontier","Frontier Festival",8,4],["08-14","Barnsdall","Frontier Festival",10,3],["08-15","Carney","Frontier Festival",11,1],["08-15","Barnsdall","Frontier Tournament",5,7],["08-18","At Newkirk","District",0,15],["08-20","At Woodland","Away",9,5],["08-21","Blackwell","Ponca City Festival · Extra Innings",11,10],["08-21","McLoud","Ponca City Festival",2,5],["08-22","Perkins-Tryon","Ponca City Festival",1,5],["08-22","Morrison","Ponca City Festival",4,6],["08-25","At Stroud","District",5,3],["08-27","Blackwell","Highway 81 Classic",7,3],["08-27","Hennessey","Highway 81 Classic",2,1],["08-28","Garber","Highway 81 Classic",4,6],["08-28","At Pioneer-Pleasant Vale","Highway 81 Classic",6,7],["08-29","Chisholm","Highway 81 Classic",14,6],["09-01","Frontier","Home",15,4],["09-03","At Preston","District",7,4],["09-04","At Drummond","Away",10,8],["09-07","Preston","District · Home",7,4],["09-08","Newkirk","District · Home",1,6],["09-10","Morrison","Scheduled 4:00 p.m. CT",null,null],["09-15","Stroud","District · Home",10,1],["09-17","Chisholm","Home",8,3],["09-18","Enid","Tonkawa Festival",6,7],["09-18","Pawnee","Tonkawa Festival",5,3],["09-22","At Pawhuska","Extra Innings",13,9],["09-23","Chelsea","OSSAA Regional Tournament",16,4],["09-23","At Oktaha","OSSAA Regional Tournament",6,7],["09-24","At Oktaha","OSSAA Regional Tournament",2,4],["09-24","Chelsea","OSSAA Regional Tournament",22,1]].map(([key,...rest])=>['2026-'+key,...rest]));
+const schoolHoops=cmsRows('schoolBasketball',[]).map(([date,title,time,place,grade])=>({
+ date,title,time,place,grade,sport:'basketball',label:dateLabel(date),
+ category:grade==='JV'?'JV Basketball':'Mid High Basketball · '+grade.split('').map(n=>n+'th').join(' & ')
+}));
 const boysWrestling=cmsRows("boysWrestling",[["26-12-08","Newkirk","7:00 p.m. CT","Home"],["26-12-10","Bridge Creek","Final · L 14–57","Home"],["26-12-15","Morrison","1:00 p.m. CT","Home"],["26-12-18","Joe Cole / Cleveland Tournament","10:00 a.m. CT","Away"],["27-01-05","Skiatook","6:00 p.m. CT","Home"],["27-01-07","Perry","6:00 p.m. CT","Home"],["27-01-08","Cushing Tournament","10:00 a.m. CT","Away"],["27-01-14","Barnsdall","7:00 p.m. CT","Away"],["27-01-22","Paul Post / Sallisaw Tournament","10:00 a.m. CT","Away"],["27-01-26","Pawnee","7:00 p.m. CT","Away"],["27-02-02","Hennessey","6:00 p.m. CT","Away"],["27-02-05","Will Rogers Conference","7:00 p.m. CT","Away"]].map(([day,...rest])=>['20'+day,...rest]));
 const girlsWrestling=cmsRows("girlsWrestling",[["27-02-02","Hennessey","6:00 p.m. CT","Away"]].map(([day,...rest])=>['20'+day,...rest]));
 function dateLabel(date){return new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));}
@@ -671,7 +675,7 @@ const storyMarkup=s=>{
 };
 const sportCard=([id,name])=>'<a class="card sport" href="#sport/'+id+'"><h3>'+name+'</h3><small>Open Sport Coverage →</small></a>';
 const game=e=>'<div class="game"><time datetime="'+e.ts+'">'+localTime(e.time)+'</time><div><strong>'+e.title+'</strong><small>'+sports[e.sport]+'</small></div></div>';
-const event=e=>scheduleRow(e.date,e.label,e.title,[sports[e.sport],e.place].filter(Boolean).join(' · '),e.time,e.url===HOST?'#brackets':e.url,e.url===HOST?'BucsWeb Bracket':e.sourceLabel||'Event Information');
+const event=e=>scheduleRow(e.date,e.label,e.title,[e.category||sports[e.sport],e.place].filter(Boolean).join(' · '),e.time,e.url===HOST?'#brackets':e.url,e.url===HOST?'BucsWeb Bracket':e.sourceLabel||'Event Information');
 const tournamentNote=()=>'<aside class="note" aria-label="Tournament Schedule Note"><p class="kicker">Garber Invitational</p><p><strong>Friday: Lady Bucs 58, Perry 16. Chisholm boys 86, Tonkawa 40.</strong></p><p>Saturday: Lady Bucs 47, Chisholm 37 in the consolation final. Cashion 77, Tonkawa 42 in the boys’ third-place game.</p>'+src('#brackets','BucsWeb Bracket')+'</aside>';
 const blank=(t,m)=>'<div class="note"><h2>'+t+'</h2><p>'+m+'</p></div>';
 if(cms?.navigation)document.getElementById('main-nav').innerHTML=displayNav();
@@ -822,7 +826,7 @@ function home(railOnly=false){
  const parts={day:p.year+'-'+p.month+'-'+p.day,minute:+p.hour*60+(+p.minute)};
  const wrestlingUpcoming=[['Boys Wrestling',boysWrestling],['Girls Wrestling',girlsWrestling]].flatMap(([category,rows])=>rows.map(([date,op,time,place,level])=>({date,label:dateLabel(date),title:place==='Away'?'Tonkawa At '+op:place==='Home'?op+' At Tonkawa':op,time,place,sport:'wrestling',category:(level==='mh'?'Mid High ':level==='both'?'HS & Mid High ':'High School ')+category}))).filter(e=>!allFixtures.some(f=>f.sport==='wrestling'&&f.date===e.date&&f.title===e.title));
  const minutes=e=>{const m=localTime(e.time).match(/^(\d{1,2}):(\d{2})\s*([ap])\.?m\.?$/i);return m?(+m[1]%12+(m[3].toLowerCase()==='p'?12:0))*60+(+m[2]):1440;};
- const candidates=[...allFixtures,...wrestlingUpcoming].filter(e=>!boards.some(x=>x.key==="game:"+e.id||e.sport==="wrestling"&&e.date===x.date&&x.label===e.category&&e.title.includes(textSafe(x.title)))&&!/Postponed|Cancel|^Final/i.test(e.time)&&fixtureNow(e,parts)).sort((a,b)=>a.date.localeCompare(b.date)||minutes(a)-minutes(b));
+ const candidates=[...allFixtures,...schoolHoops,...wrestlingUpcoming].filter(e=>!boards.some(x=>x.key==="game:"+e.id||e.sport==="wrestling"&&e.date===x.date&&x.label===e.category&&e.title.includes(textSafe(x.title)))&&!/Postponed|Cancel|^Final/i.test(e.time)&&fixtureNow(e,parts)).sort((a,b)=>a.date.localeCompare(b.date)||minutes(a)-minutes(b));
  const upcoming=candidates.slice(0,candidates[2]?.date===candidates[0]?.date?3:2);
  const recent=compiledScores().slice(0,2);
  const highlighted=latest.filter(s=>tagged(s,'highlight')||tagged(s,'spotlight')).slice(0,3);
@@ -887,21 +891,27 @@ function initFront(){
 }
 function schedule(start=''){
  return '<div class="schedule-header">'+intro('Game Calendar','Schedules','Use the filters to find a team or date.')+'</div>'+tournamentNote()+
- '<div class="filterbar"><label>Sport<select class="field" id="filter-sport"><option value="">All Sports</option>'+Object.entries(sports).map(([id,name])=>'<option value="'+id+'"'+(start===id?' selected':'')+'>'+name+'</option>').join('')+'</select></label><label>Game Date<input class="field" id="filter-date" type="date"></label><button type="button" class="secondary" id="reset-filter">Clear Filters</button></div><div id="event-results" aria-live="polite"></div><div class="actions">'+btn('https://www.tonkawa.k12.ok.us/events','School Calendar',true)+'</div>';
+ '<div class="filterbar"><label>Sport<select class="field" id="filter-sport"><option value="">All Sports</option><option value="mh-hoops">Mid High Basketball</option><option value="jv-hoops">JV Basketball</option>'+Object.entries(sports).map(([id,name])=>'<option value="'+id+'"'+(start===id?' selected':'')+'>'+name+'</option>').join('')+'</select></label><label>Game Date<input class="field" id="filter-date" type="date"></label><button type="button" class="secondary" id="reset-filter">Clear Filters</button></div><div id="event-results" aria-live="polite"></div><div class="actions">'+btn('https://www.tonkawa.k12.ok.us/events','School Calendar',true)+'</div>';
+}
+function schoolGames(date,jv){
+ const rows=schoolHoops.filter(e=>(e.grade==='JV')===jv&&(!date||date===e.date));
+ if(!rows.length)return '';
+ return '<section>'+scheduleHeader('2026–27 Basketball',jv?'Junior Varsity':'Mid High','Times show the first game of the day.')+'<div class="schedule-list">'+rows.map(e=>scheduleRow(e.date,e.label,e.title,[e.grade==='JV'?'JV':e.category.split(' · ')[1],e.place].filter(Boolean).join(' · '),e.time)).join('')+'</div></section>';
 }
 const basketballSchedule=(date='')=>'<div class="grid two">'+['boys-basketball','girls-basketball'].filter(id=>Object.hasOwn(sports,id)).map(id=>{
  const rows=allFixtures.filter(e=>e.sport===id&&(!date||e.date===date));
  const coach=teamCoach(id,coaches[id]);
- return '<section>'+scheduleHeader('2026–27 Basketball',sports[id]+' Schedule',coach?'Head Coach: '+coach:'',fixtureRecord(id,'2026-07-01','2027-06-30'))+'<div class="schedule-list">'+(rows.length?rows.map(event).join(''):blank('No Games Listed','Try another date or check back for schedule updates.'))+'</div></section>';
-}).join('')+'</div>';
+ return '<section>'+scheduleHeader('2026–27 Basketball',sports[id]+' Varsity Schedule',coach?'Head Coach: '+coach:'',fixtureRecord(id,'2026-07-01','2027-06-30'))+'<div class="schedule-list">'+(rows.length?rows.map(event).join(''):blank('No Games Listed','Try another date or check back for schedule updates.'))+'</div></section>';
+}).join('')+schoolGames(date,false)+schoolGames(date,true)+'</div>';
 function filter(){
  const s=document.getElementById('filter-sport').value,d=document.getElementById('filter-date').value;
+ if(s==='mh-hoops'||s==='jv-hoops'){document.getElementById('event-results').innerHTML=schoolGames(d,s==='jv-hoops')||blank('No games on this date','Clear the date filter to see the schedule.');return;}
  if(s==='basketball'){document.getElementById('event-results').innerHTML=basketballSchedule(d);return;}
  if(s==='softball'){document.getElementById('event-results').innerHTML=softballSchedule(d)+(cms?.games?allFixtures.filter(e=>e.sport===s&&(!d||e.date===d)).map(event).join(''):'');return;}
  if(s==='wrestling'){document.getElementById('event-results').innerHTML=wrestlingSchedules(d)+(cms?.games?allFixtures.filter(e=>e.sport===s&&(!d||e.date===d)).map(event).join(''):'');return;}
  if(s==='cross-country'){document.getElementById('event-results').innerHTML=bothCrossCountry(d)+(cms?.games?allFixtures.filter(e=>e.sport===s&&(!d||e.date===d)).map(event).join(''):'');return;}
  if(s==='football'){document.getElementById('event-results').innerHTML=footballTable(football2026.filter(row=>!d||row[0]===d))+(cms?.games?allFixtures.filter(e=>e.sport===s&&(!d||e.date===d)).map(event).join(''):'');return;}
- const list=allFixtures.filter(e=>(!s||e.sport===s)&&(!d||e.date===d)&&(s||d||e.date>='2026-12-10'));
+ const list=[...allFixtures,...schoolHoops,...[boysWrestling,girlsWrestling].flatMap((rows,i)=>rows.map(([date,title,time,place,level])=>({date,title,time,place,label:dateLabel(date),sport:'wrestling',category:(level==='mh'?'Mid High':level==='both'||/\bJH\b/.test(time)?'HS & Mid High':'High School')+(i?' Girls':' Boys')+' Wrestling'})))].sort((a,b)=>a.date.localeCompare(b.date)).filter(e=>(!s||e.sport===s)&&(!d||e.date===d)&&(s||d||e.date>='2026-12-10'));
  document.getElementById('event-results').innerHTML=(s==='baseball'?baseballHeader()+baseballNote():'')+(list.length?('<p class="result">'+list.length+' '+(list.length===1?'Game':'Games')+'</p><div class="schedule-list">'+list.map(event).join('')+'</div>'):blank('No Games In This Preview Match','Try clearing the filters or check the official school calendar.'));
 }
 

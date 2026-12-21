@@ -137,8 +137,80 @@ function applyCrescentCover(data,keepExisting=false){
  if(!recap||!Array.isArray(data.articles))return data;
  return {...data,articles:data.articles.map(a=>a.id!==recap.id||(keepExisting&&a.coverPhoto)?a:{...a,coverPhoto:recap.coverPhoto,coverAlt:recap.coverAlt,coverCreditTitle:recap.coverCreditTitle,coverCreditLink:recap.coverCreditLink})};
 }
+// One-time reconciliation of the school's winter cards with older editor snapshots.
+// Once saved, subsequent additions, edits and deletions belong to the editor.
+function winterSchedule(data){
+ if(Array.isArray(data.schoolBasketball))return data;
+ const iso=md=>(md.startsWith('1')?'2026-':'2027-')+md;
+ const games=[],add=(days,op,site,grade,time='4:30 p.m. CT')=>{
+  for(const md of days.split(' '))games.push([iso(md),op,time,site,grade]);
+ };
+ add('11-03','Morrison','Home','68');
+ add('11-05','Pawnee','Away','68');
+ add('11-16 11-18 11-19','Perry Tournament','Perry','78','Time TBD');
+ add('11-30','Newkirk','Away','78');
+ add('12-03','Pawhuska','Home','78');
+ add('12-07','Perry','Away','78');
+ add('12-14','Pawnee','Home','68');
+ add('12-17','Garber','Home','68');
+ add('01-11 01-14 01-16','Mini Wheat Tournament','Chisholm','78','Time TBD');
+ add('01-25','Frontier','Away','68');
+ add('01-28','Pawhuska','Away','68');
+ add('02-01','Newkirk','Home','68');
+ add('02-04','Perry','Home','78');
+ for(const [md,op,place] of [
+  ['12-15','Chisholm','Away'],['01-05','South Haven, KS','Home'],['01-12','Frontier','Home'],['01-14','Pawhuska','Away'],
+  ['01-26','Morrison','Away'],['01-29','Newkirk','Home'],['02-02','Alva','Away'],['02-05','Kremlin','Away'],
+  ['02-09','Pawnee','Home'],['02-12','Cashion','Home'],['02-15','Hennessey','Away']
+ ])add(md,op,place,'JV','4:00 p.m. CT');
+ const boys=data.boysWrestling.map(r=>{
+  const [date,op,time,site,level]=r;
+  if(level)return r;
+  if(['2027-01-05','2027-01-07'].includes(date)&&/^(Skiatook|Perry)$/i.test(op))return [...r.slice(0,4),'both'];
+  if(date==='2026-12-08'&&op==='Newkirk'&&!/^Final/i.test(time))return [date,op,'6:00 p.m. CT',site,'both'];
+  return r;
+ });
+ const girls=data.girlsWrestling.slice();
+ function put(rows,days,title,time,place,school){
+  for(const md of days.split(' ')){
+   const day=iso(md);
+   if(!rows.some(r=>r[0]===day&&r[1]===title&&((r[4]||'hs')===school||r[4]==='both')))rows.push([day,title,time,place,school]);
+  }
+ }
+ const ten='10:00 a.m. CT',six='6:00 p.m. CT',all='All day';
+ put(boys,'12-04 12-05','Kingfisher Tournament',ten,'Kingfisher','mh');
+ put(boys,'12-10','Bridge Creek',six,'Home','mh');
+ put(boys,'12-11 12-12','Newkirk Dual Tournament','1:00 p.m. CT','Newkirk','hs');
+ put(boys,'12-15','Morrison',six,'Home','mh');
+ put(boys,'01-09','Cushing Tournament',ten,'Cushing','hs');
+ put(boys,'01-12','Kingfisher',six,'Away','both');
+ put(boys,'01-14','Barnsdall',six,'Away','mh');
+ put(boys,'01-15 01-16','Perry Tournament of Champions',ten,'Perry','mh');
+ put(boys,'01-20','District Duals','1:00 p.m. CT','Tonkawa','hs');
+ put(boys,'01-23','Paul Post / Sallisaw Tournament',ten,'Sallisaw','hs');
+ put(boys,'01-26','Pawnee',six,'Away','mh');
+ put(boys,'01-29 01-30','JH Conference Tournament',ten,'TBA','mh');
+ put(boys,'02-02 02-03 02-04','HS Conference Tournament',ten,'TBA','hs');
+ put(boys,'02-02 02-03','JH State',ten,'OKC Fairgrounds','mh');
+ put(boys,'02-13','Dual State',ten,'Tulsa Union','hs');
+ put(boys,'02-19 02-20','Regionals',six,'TBA','hs');
+ put(boys,'02-25 02-26 02-27','State',six,'OKC Fairgrounds','hs');
+ put(girls,'01-11','Western Conference',all,'TBD','both');
+ put(girls,'01-16','Tuttle',all,'Tuttle','hs');
+ put(girls,'01-22','Skiatook Tournament',all,'Skiatook','hs');
+ put(girls,'02-01','Will Rogers',all,'TBD','both');
+ put(girls,'02-04 02-05','JH All State',all,'OG&E Coliseum, OKC','mh');
+ put(girls,'02-15 02-16','Regionals',all,'TBD','hs');
+ put(girls,'02-25 02-26 02-27','State',all,'OG&E Coliseum, OKC','hs');
+ const sort=rows=>rows.sort((a,b)=>a[0].localeCompare(b[0]));
+ const varsity=data.games.map(g=>g.date==='2027-01-28'&&g.sport.endsWith('-basketball')&&g.time==='Time TBD'&&g.title==='Shattuck'?{...g,place:'Skordle Festival · First game 1:30 p.m. CT'}:g);
+ for(const sport of ['boys-basketball','girls-basketball']){
+  for(const date of ['2027-02-19','2027-02-20'])if(!varsity.some(g=>g.date===date&&g.sport===sport))varsity.push({sport,date,title:'District Tournament',place:'TBA',time:'Time TBD',id:sport+'-district-'+date});
+ }
+ return {...data,games:varsity,schoolBasketball:sort(games),boysWrestling:sort(boys),girlsWrestling:sort(girls)};
+}
 function editorView(doc){
- let data=withScheduleCorrections({...fallback,...doc?.data});
+ let data=winterSchedule(withScheduleCorrections({...fallback,...doc?.data}));
  if(!doc?.crescentCoverMigrated)data=applyCrescentCover(data);
  const trash=articleTrash(doc), removed=new Set(trash.map(a=>a.id));
  if(removed.size)data.articles=data.articles.filter(a=>!removed.has(a.id));
@@ -165,6 +237,7 @@ const sheetFields={
  softball:['0','1','2','3','4'],
  boysCrossCountry:['0','1','2','3'],
  girlsCrossCountry:['0','1','2','3'],
+ schoolBasketball:['0','1','2','3','4'],
  boysWrestling:['0','1','2','3','4'],
  girlsWrestling:['0','1','2','3','4'],
  scores:['0','1','2'],
@@ -182,6 +255,7 @@ function validate(data){
    const row=rows[i], prefix=sheet+' row '+(i+1)+': ';
    if(!row||Array.isArray(row)!==(fields[0]==='0')||typeof row!=='object'||Object.keys(row).some(k=>!fields.includes(k)))return prefix+'Unexpected field.';
    for(const [k,v] of Object.entries(row))if(!(sheet==='articles'&&['tags','buttons','photoCredits'].includes(k))&&v!==null&&((typeof v==='string'&&v.length>(k==='body'?24000:1500))||!['string','number'].includes(typeof v)||(typeof v==='number'&&(!Number.isInteger(v)||v<0||v>999))))return prefix+'Invalid field.';
+   if(sheet==='schoolBasketball'&&(!['68','78','678','6','7','8','JV'].includes(row[4])||!String(row[1]||'').trim()))return prefix+'Enter an opponent and select grades.';
    if(sheet.endsWith('Wrestling')&&(!['','hs','mh','both'].includes(row[4]??'')||!String(row[1]||'').trim()))return prefix+'Choose a school level and enter the opponent.';
    const req=sheet==='articles'?['id','title','body']:sheet==='games'?['id','sport','date','time','title']:sheet==='teams'?['id','name','group']:sheet==='navigation'?['label','link']:(sheet==='pages'||sheet==='brackets')?['id','title']:sheet==='media'?['id','sport','title']:sheet==='scores'?['0','1','2']:['0','2'];
    if(req.some(k=>typeof row[k]!=='string'||!row[k].trim()))return prefix+'Fill in '+req.join(', ')+'.';
@@ -361,7 +435,7 @@ export class BucsWebEditor {
   }
   if(req.method==='GET'&&req.url==='https://internal.invalid/private/schedule'){
    const {data}=editorView(await this.db.get('site'));
-   return json(Object.fromEntries(['games','football','softball','boysWrestling','girlsWrestling','boysCrossCountry','girlsCrossCountry'].map(k=>[k,data[k]||[]])));
+   return json(Object.fromEntries(['games','schoolBasketball','football','softball','boysWrestling','girlsWrestling','boysCrossCountry','girlsCrossCountry'].map(k=>[k,data[k]||[]])));
   }
   if(req.method==='POST'&&req.url==='https://internal.invalid/private/newsroom'){
    const payload=await req.json();

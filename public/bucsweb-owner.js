@@ -30,6 +30,7 @@ const tabs={
  softball:['Fastpitch Archive',[['0','Date','date'],['1','Opponent'],['2','Venue'],['3','Tonkawa Score','number'],['4','Opponent Score','number']]],
  boysCrossCountry:['Boys Cross Country',[['0','Date','date'],['1','Display Date'],['2','Meet'],['3','Time']]],
  girlsCrossCountry:['Girls Cross Country',[['0','Date','date'],['1','Display Date'],['2','Meet'],['3','Time']]],
+ schoolBasketball:['Mid High & JV Basketball',[['0','Date','date'],['1','Opponent or tournament'],['2','First game time'],['3','Venue'],['4','Grades or level','grades']]],
  boysWrestling:['Boys Wrestling',[['0','Date','date'],['1','Opponent'],['2','Time'],['3','Venue'],['4','School level','school']]],
  girlsWrestling:['Girls Wrestling',[['0','Date','date'],['1','Opponent'],['2','Time'],['3','Venue'],['4','School level','school']]],
  scores:['Scoreboard',[['0','Date Label'],['1','Round / Event'],['2','Score Line']]]
@@ -78,6 +79,7 @@ function account(){
  button(app,'Back To Editor',render);
 }
 function display(row){
+ if(section==='schoolBasketball')return [row[1]||'Opponent',row[0],row[4]==='JV'?'JV':'MH '+String(row[4]||'').split('').join(' & ')].join(' · ');
  if(section.endsWith('Wrestling'))return [row[1]||'Opponent',row[0],row[4]==='mh'?'Mid High':row[4]==='both'?'Both':row[4]==='hs'?'High School':/\bJH\b/i.test(row[2])?'Both':'High School'].join(' · ');
  const key=section==='articles'?'title':section==='games'?'title':(section==='pages'||section==='brackets'||section==='media')?'title':section==='teams'?'name':section==='navigation'?'label':section==='scores'?'2':section==='softball'?'1':'2';
  return [row[key]||'Untitled',row.date??(Array.isArray(row)?row[0]:'')].filter(Boolean).join(' · ');
@@ -698,7 +700,7 @@ function articleButtons(node,row){
  }
  show();
 }
-const sideGroups=[['Publishing',['articles','pages','media','trash']],['Scores & Schedules',['games','scores','brackets']],['Site Settings',['navigation','teams']],['Sport Archives',['football','softball','boysWrestling','girlsWrestling','boysCrossCountry','girlsCrossCountry']]];
+const sideGroups=[['Publishing',['articles','pages','media','trash']],['Scores & Schedules',['games','schoolBasketball','scores','brackets']],['Site Settings',['navigation','teams']],['Sport Archives',['football','softball','boysWrestling','girlsWrestling','boysCrossCountry','girlsCrossCountry']]];
 function routeEditor(){
  const query=section==='articles'&&sel>=0&&doc.data.articles[sel]?'?article='+encodeURIComponent(doc.data.articles[sel].id):'?section='+encodeURIComponent(section);
  history.replaceState(null,'','/admin'+query);
@@ -758,7 +760,7 @@ function render(){
   if(section==='navigation')add(shell,'p','Use Main for the top bar, or enter a group name such as Features. Sports are managed under Sports & Coaches.').className='muted';
   for(const [key,label,kind='text'] of tabs[section][1]){
    if(section==='articles'&&['tags','link','action'].includes(key))continue;
-   const opts=kind==='school'?[['','High School (default)'],['hs','High School'],['mh','Mid High'],['both','Both levels']]:kind==='category'||kind==='sport'?[
+   const opts=kind==='grades'?[['','Choose grades'],['68','6th & 8th'],['78','7th & 8th'],['678','6th through 8th'],['6','6th'],['7','7th'],['8','8th'],['JV','Junior varsity']]:kind==='school'?[['','High School (default)'],['hs','High School'],['mh','Mid High'],['both','Both levels']]:kind==='category'||kind==='sport'?[
     ...(kind==='category'?[['community','Community'],['basketball','Basketball (Both Teams)']]:[]),
     ...doc.data.teams.map(t=>[t.id,t.name]),
    ]:[];
