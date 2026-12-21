@@ -101,6 +101,9 @@ function withScheduleCorrections(data){
  // Surface the new fastpitch classification report while preserving editor changes.
  const fastpitch2027=fallback.articles?.find(a=>a.id==='ossaa-fastpitch-classification-expansion-2027');
  if(fastpitch2027&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===fastpitch2027.id))out.articles=[fastpitch2027,...out.articles];
+ // Add the sportsmanship report to published snapshots without overwriting owner edits.
+ const sportsmanship=fallback.articles?.find(a=>a.id==='ossaa-basketball-sportsmanship-concerns-2026');
+ if(sportsmanship&&Array.isArray(out.articles)&&!out.articles.some(a=>a?.id===sportsmanship.id))out.articles=[sportsmanship,...out.articles];
  return out;
 }
 const articleTrash=doc=>Array.isArray(doc?.articleTrash)?doc.articleTrash:[];
