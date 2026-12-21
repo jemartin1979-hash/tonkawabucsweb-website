@@ -123,6 +123,23 @@ function supportedPhoto(file){
 function photoFileDrag(e){return Array.from(e.dataTransfer?.types||[]).includes('Files')||Boolean(e.dataTransfer?.files?.length);}
 
 
+// Coordinates are fractions of the full source. Scale both axes by the same factor.
+function fitCrop(o,edge,dx,dy,minX,minY){
+ const w=o.right-o.left,h=o.bottom-o.top;
+ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+ if(edge==='move'){
+  const left=clamp(o.left+dx,0,1-w),top=clamp(o.top+dy,0,1-h);
+  return {left,top,right:Math.min(1,left+w),bottom:Math.min(1,top+h)};
+ }
+ const x=edge.includes('w')?-1:edge.includes('e')?1:0;
+ const y=edge.includes('n')?-1:edge.includes('s')?1:0;
+ const a=o.left+(1-x)*w/2,b=o.top+(1-y)*h/2;
+ const room=(p,d)=>d>0?1-p:d<0?p:2*Math.min(p,1-p);
+ const change=(x*dx/w+y*dy/h)/(Math.abs(x)+Math.abs(y));
+ const scale=clamp(1+change,Math.min(1,Math.max(minX/w,minY/h)),Math.min(room(a,x)/w,room(b,y)/h));
+ return {left:Math.max(0,a-(1-x)*w*scale/2),top:Math.max(0,b-(1-y)*h*scale/2),
+  right:Math.min(1,a+(1+x)*w*scale/2),bottom:Math.min(1,b+(1+y)*h*scale/2)};
+}
 const cropClamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 function startingCrop(w,h,ratio){
  const width=Math.min(w,h*ratio),height=width/ratio;
@@ -161,24 +178,15 @@ async function openCropDialog(file,prior,anchor,onApply,ratio){
  const full=()=>ratio?startingCrop(sourceW,sourceH,ratio):({left:0,top:0,right:1,bottom:1});
  let state=prior?{...prior}:full(),active=null;
  const shape=ratio?null:field(dlg,'crop-shape','Starting Shape','','select',[['','Freeform'],['1.7777777778','Wide (16:9)'],['2.45','Homepage Card'],['1','Square'],['0.8','Portrait (4:5)']]);
- let zoom;
- if(ratio){
-  add(dlg,'strong',ratio<1?'Portrait · 4:5':'Landscape · 16:9');
-  zoom=field(dlg,'zoom','Zoom','1','range');
-  zoom.min='1';zoom.max='6';zoom.step='.01';zoom.value=String((full().right-full().left)/(state.right-state.left));
-  zoom.oninput=()=>{
-   const f=full(),w=(f.right-f.left)/+zoom.value,h=(f.bottom-f.top)/+zoom.value;
-   const left=cropClamp((state.left+state.right-w)/2,0,1-w),top=cropClamp((state.top+state.bottom-h)/2,0,1-h);
-   state={left,top,right:left+w,bottom:top+h};paint();
-  };
- }else shape.closest('label').className='crop-shape';
+ if(ratio)add(dlg,'strong',(ratio<1?'Portrait · 4:5':'Landscape · 16:9')+' · Drag edges to resize or center to move');
+ else shape.closest('label').className='crop-shape';
  const frame=div(dlg,'crop-frame');
  const stage=div(frame,'crop-stage');stage.style.setProperty('--crop-display',Math.max(1,Math.min(860,Math.floor(490*sourceW/sourceH),sourceW))+'px');
  const img=add(stage,'img');img.src=url;img.alt='Photo being cropped';img.draggable=false;
  const box=div(stage,'crop-box');box.setAttribute('role','group');box.setAttribute('aria-label','Crop box');
  const mover=button(box,'Move crop',null,'crop-move');
  const handles=[['nw','Top left'],['n','Top edge'],['ne','Top right'],['e','Right edge'],['se','Bottom right'],['s','Bottom edge'],['sw','Bottom left'],['w','Left edge']];
- if(!ratio)for(const [edge,label] of handles)bind(button(box,label,null,'crop-handle crop-'+edge),edge);
+ for(const [edge,label] of handles)bind(button(box,label,null,'crop-handle crop-'+edge),edge);
  bind(mover,'move');
  const live=add(dlg,'p');live.className='crop-size muted';live.setAttribute('aria-live','polite');
  const actions=div(dlg,'toolbar');
@@ -193,7 +201,7 @@ async function openCropDialog(file,prior,anchor,onApply,ratio){
  }
  function change(origin,edge,dx,dy,announce){
   const [mX,mY]=minEdges();
-  state=resizeCrop(origin,edge,dx,dy,Math.min(mX,origin.right-origin.left),Math.min(mY,origin.bottom-origin.top));if(shape)shape.value='';paint(announce);
+  state=(ratio?fitCrop:resizeCrop)(origin,edge,dx,dy,Math.min(mX,origin.right-origin.left),Math.min(mY,origin.bottom-origin.top));if(shape)shape.value='';paint(announce);
  }
  function bind(control,edge){
   control.addEventListener('pointerdown',e=>{
@@ -210,7 +218,7 @@ async function openCropDialog(file,prior,anchor,onApply,ratio){
   });
  }
  shape?.addEventListener('change',()=>{state=shape.value?startingCrop(sourceW,sourceH,+shape.value):{...state};paint();});
- button(actions,'Reset',()=>{state=full();if(shape)shape.value='';if(zoom)zoom.value='1';paint();});
+ button(actions,'Reset',()=>{state=full();if(shape)shape.value='';paint();});
  button(actions,'Cancel',()=>dlg.close());
  button(actions,'Apply Crop',()=>{const r=savedCropRect(sourceW,sourceH,state);onApply(!ratio&&r.w===sourceW&&r.h===sourceH?null:{...state});dlg.close();},'');
  dlg.addEventListener('close',()=>{URL.revokeObjectURL(url);dlg.remove();if(anchor.isConnected)anchor.focus();},{once:true});
