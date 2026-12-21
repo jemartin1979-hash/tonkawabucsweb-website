@@ -282,6 +282,10 @@ export default {async fetch(req,env){
 export class BucsWebEditor {
  constructor(ctx){this.ctx=ctx;this.db=ctx.storage}
  async fetch(req){
+  if(req.method==='GET'&&req.url==='https://internal.invalid/private/schedule'){
+   const {data}=editorView(await this.db.get('site'));
+   return json(Object.fromEntries(['games','football','softball','boysWrestling','girlsWrestling','boysCrossCountry','girlsCrossCountry'].map(k=>[k,data[k]||[]])));
+  }
   if(req.method==='POST'&&req.url==='https://internal.invalid/private/newsroom'){
    const payload=await req.json();
    return this.ctx.blockConcurrencyWhile(()=>publishReport(this.db,payload));
@@ -440,6 +444,11 @@ export class BucsWebEditor {
 
 // Only available to a Worker with a named service binding. No public publish route.
 export class NewsroomPublisher extends WorkerEntrypoint {
+ async schedule(){
+  const response=await this.env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch('https://internal.invalid/private/schedule');
+  if(!response.ok)throw Error('Schedule unavailable');
+  return response.json();
+ }
  async publish(reportId,article,jpeg){
   const res=await this.env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch('https://internal.invalid/private/newsroom',{method:'POST',body:JSON.stringify({reportId,article,jpeg})});
   return res.json();
