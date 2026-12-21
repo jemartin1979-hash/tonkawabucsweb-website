@@ -378,8 +378,10 @@ const baseballHeader=()=>{const coach=teamCoach('baseball','');return scheduleHe
 const archiveRows=(rows,dates,render)=>rows.filter(row=>!dates||row[0]===dates).map(render).join('')||blank('No Event On This Date','Clear the date filter to see the schedule.');
 const softballSchedule=(date='')=>'<section>'+scheduleHeader('Completed Season','2026 Fastpitch Schedule &amp; Results','Head Coach: '+teamCoach('softball','Tori Green'),recordFrom(softball2026.map(row=>skipResult(row[1]+' '+row[2])?'':matchOutcome(row[3],row[4]))))+'<div class="schedule-list">'+archiveRows(softball2026,date,([day,op,stage,bucs,opp])=>scheduleRow(day,dateLabel(day),op,stage,bucs==null?'Rainout':resultLine(bucs,opp)))+'</div></section>';
 const morrisonBroadcast=(day,op)=>day==='2026-12-15'&&op==='Morrison'?'https://skordle.tv/watch/33565/morrison-at-tonkawa':'';
-const wrestlingGroup=(team,coach,rows,date)=>'<section>'+scheduleHeader('2026–27 Wrestling',team+' Wrestling Schedule','Head Coach: '+coach,recordFrom(rows.map(([day,op,time,site])=>/\btournament\b/i.test(op+' '+site)&&!/\bdual\b/i.test(op+' '+site)?'':finalOutcome(time,op+' '+site))),'Dual Record')+'<div class="schedule-list">'+archiveRows(rows,date,([day,op,time,site])=>scheduleRow(day,dateLabel(day),op,site,time,team==='Boys'?morrisonBroadcast(day,op):'','Watch Broadcast'))+'</div></section>';
-const wrestlingSchedules=(date='')=>'<div class="grid two">'+wrestlingGroup('Boys',teamCoach('wrestling','Blake Skidgel / Chase Pfluger').split(' / ')[0],boysWrestling,date)+wrestlingGroup('Girls',teamCoach('wrestling','Blake Skidgel / Chase Pfluger').split(' / ').at(-1),girlsWrestling,date)+'</div>';
+const wrestlingGroup=(team,coach,rows,date)=>'<section>'+scheduleHeader('2026–27 Wrestling',(team.startsWith('Mid')?'':'High School ')+team+' Wrestling Schedule',coach?'Head Coach: '+coach:'',recordFrom(rows.map(([day,op,time,site])=>/\btournament\b/i.test(op+' '+site)&&!/\bdual\b/i.test(op+' '+site)?'':finalOutcome(time,op+' '+site))),'Dual Record')+'<div class="schedule-list">'+archiveRows(rows,date,([day,op,time,site])=>scheduleRow(day,dateLabel(day),op,site,time,team==='Boys'?morrisonBroadcast(day,op):'','Watch Broadcast'))+'</div></section>';
+const schoolRows=(rows,mid)=>rows.filter(r=>r[4]==='both'||(!r[4]&&/\bHS\b/i.test(r[2])&&/\bJH\b/i.test(r[2]))||(r[4]==='mh')===mid);
+const midSchedule=(team,rows,date)=>schoolRows(rows,true).length?wrestlingGroup('Mid High '+team,'',schoolRows(rows,true),date):'';
+const wrestlingSchedules=(date='')=>'<div class="grid two">'+wrestlingGroup('Boys',teamCoach('wrestling','Blake Skidgel / Chase Pfluger').split(' / ')[0],schoolRows(boysWrestling,false),date)+wrestlingGroup('Girls',teamCoach('wrestling','Blake Skidgel / Chase Pfluger').split(' / ').at(-1),schoolRows(girlsWrestling,false),date)+midSchedule('Boys',boysWrestling,date)+midSchedule('Girls',girlsWrestling,date)+'</div>';
 
 const allFixtures=(cms?.games?cms.games.map(gameFromCms):[...previews,...basketballFixtures.filter(e=>!(e.date==='2026-12-12'&&e.sport==='girls-basketball')),{"sport":"girls-basketball","date":"2026-12-12","label":"Sat, Dec. 12","time":"Final · W 47–37","ts":"2026-12-12T12:40:00-06:00","title":"Tonkawa Vs. Chisholm","place":"Garber High School · Consolation Final","url":"https://files.smartsites.parentsquare.com/6315/2026_nextera_energy_resources_invitational_at_garber_______________-_sheet1_1.pdf","sourceLabel":"Host Bracket","id":"girls-basketball-2026-12-12-8"},...baseball2027].sort((a,b)=>a.date.localeCompare(b.date))).sort((a,b)=>a.date.localeCompare(b.date));
 const baseballNote=()=>blank("2027 Baseball Schedule In Progress","More dates will be added as they are confirmed.");
@@ -704,7 +706,7 @@ function individualTables(story){
 function resultTarget(date,stage){
  const dual=boards.find(x=>x.dual&&scoreDay(x.date)===date&&textSafe(x.label+' · '+x.title)===stage);
  if(dual)return '#dual/'+encodeURIComponent(dual.key);
- const [team,meet]=stage.split(' · ');
+ const [team,meet]=stage.replace(/^High School /,'').split(' · ');
  if(!meet||!/^(boys|girls) (wrestling|cross country|track|swimming|golf|tennis|powerlifting)\b/i.test(team))return '';
  const stamp=Date.parse(date);if(!Number.isFinite(stamp))return '';
  const day=new Date(stamp-new Date(stamp).getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -729,7 +731,7 @@ const scoreDay=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString('en-US',{month
 function compiledScores(){
  const finals=boards.filter(x=>x.phase==='Final').map(x=>[scoreDay(x.date),textSafe(x.label+' · '+x.title),x.mode==='meet'?textSafe(x.result):'Tonkawa '+x.a+', '+textSafe(x.opponent)+' '+x.b]);
  const manual=scores.filter(([day,stage,result])=>!boards.some(x=>{
-  if(Date.parse(day)!==Date.parse(scoreDay(x.date))||stage.split(' · ')[0]!==textSafe(x.label))return false;
+  if(Date.parse(day)!==Date.parse(scoreDay(x.date))||stage.split(' · ')[0]!==textSafe(x.label)&&stage.split(' · ')[0]!==textSafe(x.label.replace(/^High School /,'')))return false;
   if(x.mode==='meet')return x.title.split(' / ').some(name=>stage.includes(textSafe(name)));
   return result.split(', ').some(t=>t.replace(/ [0-9]+$/,'').toLowerCase()===textSafe(x.opponent).toLowerCase());
  }));
@@ -818,7 +820,7 @@ function home(railOnly=false){
  const latest=orderedStories(), head=latest.slice(0,4);
  const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(({type,value})=>[type,value]));
  const parts={day:p.year+'-'+p.month+'-'+p.day,minute:+p.hour*60+(+p.minute)};
- const wrestlingUpcoming=[['Boys Wrestling',boysWrestling],['Girls Wrestling',girlsWrestling]].flatMap(([category,rows])=>rows.map(([date,op,time,place])=>({date,label:dateLabel(date),title:place==='Away'?'Tonkawa At '+op:place==='Home'?op+' At Tonkawa':op,time,place,sport:'wrestling',category}))).filter(e=>!allFixtures.some(f=>f.sport==='wrestling'&&f.date===e.date&&f.title===e.title));
+ const wrestlingUpcoming=[['Boys Wrestling',boysWrestling],['Girls Wrestling',girlsWrestling]].flatMap(([category,rows])=>rows.map(([date,op,time,place,level])=>({date,label:dateLabel(date),title:place==='Away'?'Tonkawa At '+op:place==='Home'?op+' At Tonkawa':op,time,place,sport:'wrestling',category:(level==='mh'?'Mid High ':level==='both'?'HS & Mid High ':'High School ')+category}))).filter(e=>!allFixtures.some(f=>f.sport==='wrestling'&&f.date===e.date&&f.title===e.title));
  const minutes=e=>{const m=localTime(e.time).match(/^(\d{1,2}):(\d{2})\s*([ap])\.?m\.?$/i);return m?(+m[1]%12+(m[3].toLowerCase()==='p'?12:0))*60+(+m[2]):1440;};
  const candidates=[...allFixtures,...wrestlingUpcoming].filter(e=>!boards.some(x=>x.key==="game:"+e.id||e.sport==="wrestling"&&e.date===x.date&&x.label===e.category&&e.title.includes(textSafe(x.title)))&&!/Postponed|Cancel|^Final/i.test(e.time)&&fixtureNow(e,parts)).sort((a,b)=>a.date.localeCompare(b.date)||minutes(a)-minutes(b));
  const upcoming=candidates.slice(0,candidates[2]?.date===candidates[0]?.date?3:2);

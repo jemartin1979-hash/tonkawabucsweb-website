@@ -83,7 +83,7 @@ function withScheduleCorrections(data){
  const morrison=fallback.articles?.find(a=>a.id==='morrison-wrestling-dual-2026');
  const isMorrisonDual=r=>r?.[0]==='2026-12-15'&&r[1]==='Morrison'&&r[3]==='Home';
  if(Array.isArray(out.boysWrestling)&&out.boysWrestling.some(isMorrisonDual)){
-  out.boysWrestling=out.boysWrestling.map(r=>isMorrisonDual(r)&&['1:00 p.m. CT','1:00 p.m.'].includes(r[2])?[r[0],r[1],'Final · W 41–39',r[3]]:r);
+  out.boysWrestling=out.boysWrestling.map(r=>isMorrisonDual(r)&&['1:00 p.m. CT','1:00 p.m.'].includes(r[2])?[r[0],r[1],'Final · W 41–39',...r.slice(3)]:r);
   const scores=out.scores;
   if(Array.isArray(scores)&&!scores.some(r=>r?.[0]==='Dec. 15, 2026'&&/wrestling/i.test(r[1])&&/morrison/i.test(r[2])))out.scores=[["Dec. 15, 2026", "Boys Wrestling · Home Dual", "Tonkawa 41, Morrison 39"],...scores];
   if(morrison&&Array.isArray(out.articles)){
@@ -165,8 +165,8 @@ const sheetFields={
  softball:['0','1','2','3','4'],
  boysCrossCountry:['0','1','2','3'],
  girlsCrossCountry:['0','1','2','3'],
- boysWrestling:['0','1','2','3'],
- girlsWrestling:['0','1','2','3'],
+ boysWrestling:['0','1','2','3','4'],
+ girlsWrestling:['0','1','2','3','4'],
  scores:['0','1','2'],
  pages:['id','title','intro','body','link','action'],
  brackets:['id','title','intro','category','alt','image','host'],
@@ -182,6 +182,7 @@ function validate(data){
    const row=rows[i], prefix=sheet+' row '+(i+1)+': ';
    if(!row||Array.isArray(row)!==(fields[0]==='0')||typeof row!=='object'||Object.keys(row).some(k=>!fields.includes(k)))return prefix+'Unexpected field.';
    for(const [k,v] of Object.entries(row))if(!(sheet==='articles'&&['tags','buttons','photoCredits'].includes(k))&&v!==null&&((typeof v==='string'&&v.length>(k==='body'?24000:1500))||!['string','number'].includes(typeof v)||(typeof v==='number'&&(!Number.isInteger(v)||v<0||v>999))))return prefix+'Invalid field.';
+   if(sheet.endsWith('Wrestling')&&(!['','hs','mh','both'].includes(row[4]??'')||!String(row[1]||'').trim()))return prefix+'Choose a school level and enter the opponent.';
    const req=sheet==='articles'?['id','title','body']:sheet==='games'?['id','sport','date','time','title']:sheet==='teams'?['id','name','group']:sheet==='navigation'?['label','link']:(sheet==='pages'||sheet==='brackets')?['id','title']:sheet==='media'?['id','sport','title']:sheet==='scores'?['0','1','2']:['0','2'];
    if(req.some(k=>typeof row[k]!=='string'||!row[k].trim()))return prefix+'Fill in '+req.join(', ')+'.';
    if(fields.includes('id')){if(!slug(row.id)||ids.has(row.id))return prefix+'IDs must be unique lowercase letters, numbers, or hyphens.';ids.add(row.id)}

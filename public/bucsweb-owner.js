@@ -30,8 +30,8 @@ const tabs={
  softball:['Fastpitch Archive',[['0','Date','date'],['1','Opponent'],['2','Venue'],['3','Tonkawa Score','number'],['4','Opponent Score','number']]],
  boysCrossCountry:['Boys Cross Country',[['0','Date','date'],['1','Display Date'],['2','Meet'],['3','Time']]],
  girlsCrossCountry:['Girls Cross Country',[['0','Date','date'],['1','Display Date'],['2','Meet'],['3','Time']]],
- boysWrestling:['Boys Wrestling',[['0','Date','date'],['1','Opponent'],['2','Time'],['3','Venue']]],
- girlsWrestling:['Girls Wrestling',[['0','Date','date'],['1','Opponent'],['2','Time'],['3','Venue']]],
+ boysWrestling:['Boys Wrestling',[['0','Date','date'],['1','Opponent'],['2','Time'],['3','Venue'],['4','School level','school']]],
+ girlsWrestling:['Girls Wrestling',[['0','Date','date'],['1','Opponent'],['2','Time'],['3','Venue'],['4','School level','school']]],
  scores:['Scoreboard',[['0','Date Label'],['1','Round / Event'],['2','Score Line']]]
 };
 async function api(action,body){
@@ -78,6 +78,7 @@ function account(){
  button(app,'Back To Editor',render);
 }
 function display(row){
+ if(section.endsWith('Wrestling'))return [row[1]||'Opponent',row[0],row[4]==='mh'?'Mid High':row[4]==='both'?'Both':row[4]==='hs'?'High School':/\bJH\b/i.test(row[2])?'Both':'High School'].join(' · ');
  const key=section==='articles'?'title':section==='games'?'title':(section==='pages'||section==='brackets'||section==='media')?'title':section==='teams'?'name':section==='navigation'?'label':section==='scores'?'2':section==='softball'?'1':'2';
  return [row[key]||'Untitled',row.date??(Array.isArray(row)?row[0]:'')].filter(Boolean).join(' · ');
 }
@@ -749,6 +750,7 @@ function render(){
    search.oninput=()=>{const q=search.value.trim().toLowerCase();for(const opt of rowSelect.options)opt.hidden=q&&!opt.textContent.toLowerCase().includes(q);};
   }
   const row=rows[sel],g=div(shell,'grid');
+  if(section.endsWith('Wrestling'))add(shell,'p','Choose Both levels for a shared event with separate scorecards. Add separate entries for different dates, start times or opponents.').className='muted';
   if(section==='games'||section==='boysWrestling'||section==='girlsWrestling')add(shell,'p','To count a final toward the team record, edit the schedule entry and enter a result such as Final · W 60–52 or Final · L 39–51, with Tonkawa’s score first. A Scoreboard entry by itself does not change the schedule record.').className='muted';
   if(section==='articles')add(shell,'p','Choose an article to edit, or select Add Article.').className='muted';
   if(section==='articles'||section==='pages')add(shell,'p','Use a blank line between paragraphs and ## at the start of a section heading.').className='muted';
@@ -756,12 +758,12 @@ function render(){
   if(section==='navigation')add(shell,'p','Use Main for the top bar, or enter a group name such as Features. Sports are managed under Sports & Coaches.').className='muted';
   for(const [key,label,kind='text'] of tabs[section][1]){
    if(section==='articles'&&['tags','link','action'].includes(key))continue;
-   const opts=kind==='category'||kind==='sport'?[
+   const opts=kind==='school'?[['','High School (default)'],['hs','High School'],['mh','Mid High'],['both','Both levels']]:kind==='category'||kind==='sport'?[
     ...(kind==='category'?[['community','Community'],['basketball','Basketball (Both Teams)']]:[]),
     ...doc.data.teams.map(t=>[t.id,t.name]),
    ]:[];
    if(opts.length&&row[key]&&!opts.some(([v])=>v===row[key]))opts.push([row[key],row[key]]);
-   const element=field(g,key,label,key==='tags'?(row.tags??[]).map(t=>t.split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ')).join(', '):row[key],opts.length?'select':kind,opts,kind==='textarea');
+   const element=field(g,key,label,key==='tags'?(row.tags??[]).map(t=>t.split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ')).join(', '):kind==='school'&&!row[key]&&/\bJH\b/i.test(row[2])&&/\bHS\b/i.test(row[2])?'both':row[key],opts.length?'select':kind,opts,kind==='textarea');
    if(section==='articles'&&['date','publishedTime'].includes(key))element.required=true;
    if(section==='articles'&&key==='id')element.readOnly=true;
    if(kind==='number'){element.min='0';element.max='999';element.step='1';}
