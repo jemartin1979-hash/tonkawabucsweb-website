@@ -30,5 +30,12 @@
         "BucsWebEditor"
       ]
     }
+  ],
+  "services": [
+    {
+      "binding": "SOCIAL",
+      "service": "bucsweb-reporter",
+      "entrypoint": "AdminSocial"
+    }
   ]
 }

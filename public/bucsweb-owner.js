@@ -107,13 +107,119 @@ function visible(a,now=new Date()){
  const prior=centralNow(new Date(+now-3600000));
  return [ct,prior].some(x=>x.date+'T'+x.publishedTime>=target);
 }
+const socialDrafts=new WeakMap();
+function socialDraft(row){
+ if(socialDrafts.has(row))return socialDrafts.get(row);
+ const job=doc.social?.[row.id];
+ const draft={enabled:job?.state==='queued'||!liveIds.has(row.id),caption:job?.caption||'',changed:false};
+ socialDrafts.set(row,draft);
+ return draft;
+}
+function socialStatus(job){
+ if(!job)return '';
+ return ({posted:'Facebook published · '+job.post,queued:'Facebook queued for the article’s publication time.',pending:'Facebook pending. '+(job.reason||''),off:'Facebook sharing off.',sending:'Facebook delivery in progress. Refresh to check the result.',check:'Facebook delivery unconfirmed. Check the Page before posting manually.'})[job.state]||'';
+}
+function socialChoices(){
+ return doc.data.articles.flatMap(row=>{
+  const d=socialDraft(row);
+  return !liveIds.has(row.id)||d.changed?[{id:row.id,enabled:d.enabled,caption:d.caption.trim()}]:[];
+ });
+}
+async function generateCaption(row){
+ const draft=socialDraft(row),title=row.title||'',original=row.body||'',previous=draft.caption;
+ let body=original;
+ if(row.bodyFormat==='html'){
+  const t=document.createElement('template');t.innerHTML=sanitizeArticleHtml(original);
+  for(const el of t.content.querySelectorAll('p,div,br,h2,li'))el.after(' ');
+  body=t.content.textContent;
+ }
+ body=body.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/https?:\/\/\S+/g,'').trim();
+ if(!title.trim()||!body)throw Error('Enter the article headline and body first.');
+ if(draft.busy)throw Error('Wait for the caption to finish.');
+ draft.busy=true;
+ try{
+  const {caption}=await api('facebook-caption',{title:title.slice(0,250),body:body.slice(0,9000)});
+  if(row.title!==title||row.body!==original||draft.caption!==previous||!draft.enabled)throw Error('The draft changed. Generate the caption again.');
+  draft.caption=caption;draft.changed=true;
+ }finally{draft.busy=false}
+}
+function socialEditor(shell,row){
+ const job=doc.social?.[row.id],fresh=!liveIds.has(row.id);
+ const area=div(shell,'article-tools facebook-panel');
+ add(area,'h3','Facebook');
+ if(!fresh&&(!job||!['queued','off'].includes(job.state))){
+  add(area,'p',job?socialStatus(job):'Editing this existing article will not create a Facebook post.');
+  if(job?.caption)add(area,'p',job.caption);
+  if(job?.state==='pending')button(area,'Retry Facebook',async()=>{
+   if(dirty)return status('Save your website changes before retrying Facebook.',true);
+   if(!confirm('Send this caption and the published article link to Facebook?'))return;
+   try{
+    const receipt=await api('facebook-retry',{id:row.id,version:doc.version});
+    doc.social[row.id]=receipt;render();status(socialStatus(receipt),receipt.state!=='posted');
+   }catch(err){status(err.message,true)}
+  });
+  return;
+ }
+ const d=socialDraft(row);
+ const label=add(area,'label'),toggle=add(label,'input');toggle.type='checkbox';toggle.checked=d.enabled;label.append(' Post to Facebook');
+ const group=div(area,'facebook-options');
+ const help=add(group,'p','Review the teaser before publishing. The website article stays as written. Scheduled posts wait until the story is live.');help.className='muted';
+ const caption=field(group,'facebook-caption','Facebook caption',d.caption,'textarea');caption.maxLength=480;caption.rows=4;
+ const count=add(group,'small'),url=add(group,'p','Link added automatically · https://tonkawabucsweb.com/story/'+row.id);url.className='muted';
+ const feedback=add(group,'p');feedback.setAttribute('role','status');
+ const write=button(group,'Generate AI caption',async()=>{
+  if(d.caption.trim()&&!confirm('Replace the current Facebook caption with a new AI draft?'))return;
+  write.disabled=true;feedback.textContent='Drafting caption…';
+  try{
+   await generateCaption(row);caption.value=d.caption;markDirty();feedback.textContent='Review or edit your caption before publishing.';
+  }catch(err){feedback.textContent=err.message}
+  finally{refresh()}
+ });
+ function refresh(){
+  group.hidden=!d.enabled;
+  write.disabled=!!d.busy;
+  write.textContent=d.caption?'Regenerate caption':'Generate AI caption';
+  count.textContent=d.caption.length+' / 480';
+ }
+ toggle.onchange=()=>{d.enabled=toggle.checked;d.changed=true;markDirty();refresh()};
+ caption.oninput=()=>{d.caption=caption.value;d.changed=true;markDirty();refresh()};
+ refresh();
+}
 async function publish(){
  const article=section==='articles'?doc.data.articles[sel]:null;
- let disabled=[];
  if(article&&(!article.date||!article.publishedTime))return status('Enter the publication date and Central time.',true);
- try{const b=document.getElementById('publish');disabled=[...app.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled);for(const el of disabled)el.disabled=true;b.disabled=true;await prepareCovers(doc.data.articles);const next=await api('save',doc);doc=next;updateLiveIds();dirty=false;render();status(article&&!visible(article)?'Scheduled for '+article.date+' at '+article.publishedTime+' Central.':'Website changes saved.');if(article&&visible(article)){msg.append(nl());const a=add(msg,'a','View Published Article');a.href='/#story/'+encodeURIComponent(article.id);a.target='_blank';a.rel='noopener';}}catch(e){status(e.message,true);for(const el of disabled)el.disabled=false;const b=document.getElementById('publish');if(b)b.disabled=!dirty}
+ const choices=socialChoices();
+ const review=choices.find(c=>c.enabled&&(!c.caption||c.caption.length>480||/https?:\/\/|www\./i.test(c.caption)));
+ if(review){
+  section='articles';sel=doc.data.articles.findIndex(a=>a.id===review.id);
+  const row=doc.data.articles[sel];
+  if(socialDraft(row).busy)return status('Wait for the caption to finish.');
+  let error='';
+  if(review.caption)error='Use up to 480 characters without links. The article link is added automatically.';
+  else{
+   app.inert=true;status('Drafting a Facebook caption for review…');
+   try{await generateCaption(row)}catch(err){error=err.message}finally{app.inert=false}
+  }
+  dirty=true;render();routeEditor();
+  const info=error||'Review your Facebook caption, then click Publish Changes to confirm. Nothing has been published yet.';
+  status(info,!!error);const panel=app.querySelector('.facebook-panel');
+  panel.querySelector('[role=status]').textContent=info;
+  panel.scrollIntoView({block:'center'});panel.querySelector('textarea').focus({preventScroll:true});return;
+ }
+ if(doc.data.articles.some(a=>socialDraft(a).busy))return status('Wait for caption generation to finish.');
+ app.inert=true;status('Saving website changes…');
+ try{
+  await prepareCovers(doc.data.articles);
+  const {social,...site}=doc;
+  const next=await api('save',{...site,facebook:choices});
+  doc=next;updateLiveIds();dirty=false;render();
+  const result=article?doc.social?.[article.id]:null;
+  const summary=article&&!visible(article)?'Scheduled for '+article.date+' at '+article.publishedTime+' Central.':'Website changes saved.';
+  status([summary,socialStatus(result)].filter(Boolean).join(' '),['check','pending'].includes(result?.state));
+  if(article&&visible(article)){msg.append(nl());const a=add(msg,'a','View Published Article');a.href='/story/'+encodeURIComponent(article.id);a.target='_blank';a.rel='noopener';}
+ }catch(e){status(e.message,true)}
+ finally{app.inert=false}
 }
-
 function markDirty(){dirty=true;document.getElementById('publish').disabled=false;for(const b of app.querySelectorAll('.publish-local'))b.disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Future articles will appear at their scheduled Central time.';}
 
 function supportedPhoto(file){
@@ -663,7 +769,7 @@ function render(){
     if(section==='games'&&key==='date'){row.label='';row.ts=row.date;}
     markDirty();document.getElementById('editing-tip').textContent='Unsaved changes. Future articles will appear at their scheduled Central time.';rowSelect.options[sel].textContent=display(row);};
   }
-  if(section==='articles'){const body=g.querySelector('[name="body"]');htmlControls(g,row,body);tagPicker(g,row);coverTools(shell,row);articleTools(shell,row,body);articleButtons(shell,row);}
+  if(section==='articles'){const body=g.querySelector('[name="body"]');htmlControls(g,row,body);tagPicker(g,row);socialEditor(shell,row);coverTools(shell,row);articleTools(shell,row,body);articleButtons(shell,row);}
   const controls=div(shell,'toolbar');
   button(controls,'Move Up',()=>{if(sel>0){[rows[sel-1],rows[sel]]=[rows[sel],rows[sel-1]];sel--;dirty=true;render()}}).disabled=sel===0;
   button(controls,'Move Down',()=>{if(sel+1<rows.length){[rows[sel],rows[sel+1]]=[rows[sel+1],rows[sel]];sel++;dirty=true;render()}}).disabled=sel+1===rows.length;

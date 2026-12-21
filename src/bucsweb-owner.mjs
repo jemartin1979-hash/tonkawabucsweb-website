@@ -292,7 +292,62 @@ export default {async fetch(req,env){
  catch(e){console.error('BucsWeb editor operation failed:',e?.name);return p.endsWith('/content.js')?contentJs(fallback):fail('The editor is temporarily unavailable.',503)}
 }};
 export class BucsWebEditor {
- constructor(ctx){this.ctx=ctx;this.db=ctx.storage}
+ constructor(ctx,env){this.env=env;this.ctx=ctx;this.db=ctx.storage}
+ async adminView(doc){
+  const view=editorView(doc),jobs=await this.db.list({prefix:'social:'});
+  return json({...view,social:Object.fromEntries(view.data.articles.filter(a=>jobs.has('social:'+a.id)).map(a=>[a.id,jobs.get('social:'+a.id)]))});
+ }
+ async wakeForSocial(time){
+  const current=await this.db.getAlarm();
+  if(current==null||current>time)await this.db.setAlarm(time);
+ }
+ async dispatch(id,retry=false,version=null){
+  const key='social:'+id;
+  const job=await this.ctx.blockConcurrencyWhile(async()=>{
+   const site=await this.db.get('site'),item=await this.db.get(key);
+   if(version!==null&&site?.version!==version)return;
+   if(item?.state!==(retry?'pending':'queued'))return;
+   const article=site?.data.articles.find(a=>a.id===id);
+   if(!article||!visible(article))return;
+   const claimed={caption:item.caption,state:'sending',attempt:random(16)};
+   await this.db.put(key,claimed);
+   return claimed;
+  });
+  if(!job)return null;
+  let result;
+  try{
+   result=this.env.SOCIAL?await this.env.SOCIAL.post(id,job.caption):{state:'pending',reason:'Publishing service unavailable.'};
+  }catch{result={state:'check'}}
+  // A missing or ambiguous receipt must never trigger an automatic repeat.
+  const outcome=result?.state==='posted'&&result.post?{state:'posted',post:result.post}:
+   result?.state==='pending'?{state:'pending',reason:result.reason||'Facebook rejected the post.'}:{state:'check'};
+  const receipt={caption:job.caption,...outcome};
+  await this.db.put(key,receipt);
+  return receipt;
+ }
+ async runSocial(){
+  const jobs=await this.db.list({prefix:'social:'});
+  const queued=[...jobs].filter(([,job])=>job.state==='queued');
+  if(!queued.length)return;
+  const articles=(await this.db.get('site'))?.data.articles||[];
+  const due=[];
+  let next=Infinity;
+  for(const [key] of queued){
+   const article=articles.find(a=>a.id===key.slice(7));
+   if(!article)continue;
+   if(visible(article)){due.push(article.id);continue}
+   // Search only the next hour. Re-evaluate Central time after clock changes.
+   let low=Math.floor(Date.now()/60000),high=low+60;
+   while(high-low>1){
+    const mid=Math.floor((low+high)/2);
+    if(visible(article,new Date(mid*60000)))high=mid;else low=mid;
+   }
+   next=Math.min(next,high*60000);
+  }
+  if(Number.isFinite(next))await this.wakeForSocial(next);
+  if(due.length>4)await this.wakeForSocial(Date.now()+5000);
+  await Promise.all(due.slice(0,4).map(id=>this.dispatch(id)));
+ }
  webSocketMessage(ws){ws.close(1008,'Read only');}
  webSocketClose(ws,code,reason){try{ws.close(code,reason)}catch{}}
  webSocketError(ws){try{ws.close(1011)}catch{}}
@@ -342,10 +397,10 @@ export class BucsWebEditor {
    return new Response(req.method==='HEAD'?null:photo,{headers:{...security,'Content-Type':'image/jpeg','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; sandbox"}});
   }
   if(req.method==='GET'&&action==='session')return json({signedIn:!!signed,setup:!account,...(signed?{username:OWNER,email:account.email}:{})});
-  if(req.method==='GET'&&action==='site'&&signed)return json(editorView(await this.db.get('site')));
+  if(req.method==='GET'&&action==='site'&&signed)return this.adminView(await this.db.get('site'));
   if(req.method!=='POST')return fail(signed?'Not found.':'Please sign in.',signed?404:401);
   if(action==='upload-photo'&&!signed)return fail('Please sign in.',401);
-  const limit=action==='save'?maxSize+10000:action==='upload-photo'?Math.ceil(maxPhoto*4/3)+1000:8000;
+  const limit=action==='save'?maxSize+60000:action==='facebook-caption'?48000:action==='upload-photo'?Math.ceil(maxPhoto*4/3)+1000:8000;
   if(!req.body||Number(req.headers.get('Content-Length')??0)>limit)return fail('Request too large.',413);
   const reader=req.body.getReader();const chunks=[];let n=0;
   while(true){const {value,done}=await reader.read();if(done)break;n+=value.length;if(n>limit){await reader.cancel();return fail('Request too large.',413)}chunks.push(value);}
@@ -376,6 +431,23 @@ export class BucsWebEditor {
    return this.start(account,now);
   }
   if(!signed)return fail('Please sign in.',401);
+  if(action==='facebook-caption'){
+   if(typeof b.title!=='string'||!b.title.trim()||typeof b.body!=='string'||!b.body.trim())return fail('Enter the article headline and body first.');
+   const key='rate:admin-caption',old=await this.db.get(key);
+   const bucket=old?.until>now?old:{count:0,until:now+3600000};
+   if(bucket.count>=40)return fail('Caption limit reached. Write a caption manually.',429);
+   bucket.count++;await this.db.put(key,bucket);
+   try{
+    const caption=await this.env.SOCIAL.caption(b.title,b.body);
+    if(caption)return json({caption});
+   }catch{}
+   return fail('AI could not draft a caption. Write one or switch off Facebook.',503);
+  }
+  if(action==='facebook-retry'){
+   if(!slug(b.id)||!Number.isInteger(b.version))return fail('Choose a valid article.');
+   const receipt=await this.dispatch(b.id,true,b.version);
+   return receipt?json(receipt):fail('No retry is available. Refresh and check the article and post status.',409);
+  }
   if(action==='logout'){await this.db.delete(sessionKey);return json({ok:true},200,{'Set-Cookie':cookie('',0)})}
   if(action==='account'){
    if(typeof b.current!=='string'||b.current.length>128||!same(await password(b.current,account.salt),account.hash))return fail('Current password is incorrect.',401);
@@ -413,6 +485,8 @@ export class BucsWebEditor {
      site.data.articles=site.data.articles.filter(row=>row.id!==b.id);
      site.articleTrash=[{id:a.id,title:a.title,deletedAt:new Date().toISOString()},...site.articleTrash];
      writes[key]=a;
+     const job=await this.db.get('social:'+b.id);
+     if(job?.state==='queued')writes['social:'+b.id]={state:'off'};
     }else{
      const entry=site.articleTrash.find(row=>row.id===b.id),a=entry?await this.db.get(key):null;
      if(!a)return fail('That article is not in Recently Deleted.',404);
@@ -424,7 +498,7 @@ export class BucsWebEditor {
     if(prev)writes['revision:'+String(site.version%5)]=prev;
     writes.site=doc;
     await this.db.put(writes);
-    return json(editorView(doc));
+    return this.adminView(doc);
    });
   }
   if(action==='save'){
@@ -438,7 +512,7 @@ export class BucsWebEditor {
     if(added.length>20)return fail('Publish up to 20 new story photos at a time.');
     if(added.length&&(await this.db.get(added.map(id=>'photo:'+id))).size!==added.length)return fail('A story photo is missing. Attach it again before publishing.');
    }
-   return this.ctx.blockConcurrencyWhile(async()=>{const prev=await this.db.get('site'),version=prev?.version??0;
+   const savedSite=await this.ctx.blockConcurrencyWhile(async()=>{const prev=await this.db.get('site'),version=prev?.version??0;
     if(b.version!==version)return fail('This content was edited in another tab. Export your work before reloading.',409);
     const trash=articleTrash(prev);
     const removed=new Set(trash.map(a=>a.id));
@@ -452,9 +526,29 @@ export class BucsWebEditor {
     if(existing.some(a=>!b.data.articles.some(n=>n.id===a.id)))return fail('Use Delete Article to remove an existing article.',409);
     const data=!b.crescentCoverMigrated&&!prev?.crescentCoverMigrated?applyCrescentCover(b.data,true):b.data;
     const doc={version:version+1,data,articleTrash:trash,crescentCoverMigrated:true,savedAt:new Date().toISOString()};
+    const choices=b.facebook??[];
+    if(!Array.isArray(choices)||choices.length>20||new Set(choices.map(c=>c?.id)).size!==choices.length)return fail('Check Facebook selections.');
+    const writes={site:doc};
+    let queued=false;
+    for(const choice of choices){
+     if(!choice||!slug(choice.id)||typeof choice.enabled!=='boolean')return fail('Invalid Facebook selection.');
+     const a=data.articles.find(a=>a.id===choice.id),key='social:'+choice.id;
+     const job=await this.db.get(key);
+     if(!a||(!job&&existing.some(x=>x.id===a.id))||(job&&!['queued','off'].includes(job.state)))return fail('Facebook status changed. Reload before editing the post.',409);
+     const caption=typeof choice.caption==='string'?choice.caption.trim():'';
+     if(choice.enabled&&(!caption||caption.length>480||/https?:\/\/|www\./i.test(caption)))return fail('Enter a Facebook caption of up to 480 characters without links for '+a.title+'.');
+     writes[key]=choice.enabled?{state:'queued',caption}:{state:'off'};
+     queued||=choice.enabled;
+    }
     if(prev)await this.db.put('revision:'+String(version%5),prev);
-    await this.db.put('site',doc);return json(editorView(doc));
+    if(queued)await this.wakeForSocial(Date.now()+10000);
+    await this.db.put(writes);
+    return doc;
    });
+   if(savedSite instanceof Response)return savedSite;
+   // The website commit must finish before Facebook can request its link.
+   try{await this.runSocial()}catch{await this.wakeForSocial(Date.now()+30000)}
+   return this.adminView(savedSite);
   }
   return fail('Not found.',404);
  }
@@ -471,7 +565,8 @@ export class BucsWebEditor {
     for(let i=0;i<remove.length;i+=100)await this.db.delete(remove.slice(i,i+100));if(page.size<1000)break;
    }
   }
-  if(future)await this.db.setAlarm(now+3600000);
+  if(future)await this.wakeForSocial(now+3600000);
+  await this.runSocial();
  }
 }
 
