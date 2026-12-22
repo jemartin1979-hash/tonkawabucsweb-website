@@ -676,17 +676,26 @@ export class NewsroomPublisher extends WorkerEntrypoint {
   const res=await this.env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch(PUBLIC_ORIGIN+ROUTES+'article-preview/'+id);
   return res.ok;
  }
- async publish(reportId,article,jpeg){
-  const res=await this.env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch('https://internal.invalid/private/newsroom',{method:'POST',body:JSON.stringify({reportId,article,jpeg})});
+ async publish(reportId,article,jpeg,live=null){
+  const res=await this.env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch('https://internal.invalid/private/newsroom',{method:'POST',body:JSON.stringify({reportId,article,jpeg,live})});
   return res.json();
  }
 }
-async function publishReport(store,{reportId,article,jpeg}){
+async function publishReport(store,{reportId,article,jpeg,live}){
  if(!/^[a-f0-9-]{36}$/.test(reportId)||!article||!slug(article.id)||typeof article.body!=='string'||/\/api\/bucsweb\/photo\//i.test(article.body))return json({error:'Invalid report.'},400);
  const key='report:'+reportId,prev=await store.get('site'),view=editorView(prev);
+ let previous=null;
+ if(live){
+  const board=(await store.get('board:'+live.event))?.[0];
+  if(!board||board.revision!==live.revision||!Number.isSafeInteger(live.revision)||!visible(article))return json({error:'Publish only the latest score with a current or past time.'},409);
+  previous=await store.get('live-story:'+live.event);
+  if(previous&&(previous.id!==article.id||previous.revision>live.revision||previous.revision===live.revision&&previous.reportId!==reportId))return json({error:'This update is out of date.'},409);
+ }
  const receipt=await store.get(key);
  if(receipt)return view.data.articles.some(a=>a.id===receipt.id)?json({...receipt,scheduled:!visible(view.data.articles.find(a=>a.id===receipt.id))}):json({error:'The original article was removed.'},409);
- if([...view.data.articles,...view.articleTrash].some(a=>a.id===article.id))return json({error:'Article link ID already exists.'},409);
+ const index=view.data.articles.findIndex(a=>a.id===article.id);
+ if(previous&&index<0)return json({error:'The original article was removed.'},409);
+ if(!previous&&[...view.data.articles,...view.articleTrash].some(a=>a.id===article.id))return json({error:'Article link ID already exists.'},409);
  if(!Array.isArray(article.tags)||article.tags.some(t=>!view.data.articleTags.includes(t)))return json({error:'Use only current website-approved tags. Refresh the draft and check tags.'},400);
  const entry={bodyFormat:'text'};
  for(const k of ['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags'])entry[k]=article[k];
@@ -704,7 +713,9 @@ async function publishReport(store,{reportId,article,jpeg}){
   }
   for(const k of ['coverAlt','coverCreditTitle','coverCreditLink'])entry[k]=article[k]||'';
  }
- view.data.articles.unshift(entry);
+ if(live)writes['live-story:'+live.event]={id:article.id,revision:live.revision,reportId};
+ if(previous)view.data.articles[index]=entry;
+ else view.data.articles.unshift(entry);
  const invalid=validate(view.data);
  if(invalid)return json({error:invalid},400);
  const result={id:entry.id,scheduled:!visible(entry),url:PUBLIC_ORIGIN+'/story/'+entry.id};

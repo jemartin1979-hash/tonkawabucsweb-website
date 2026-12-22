@@ -591,8 +591,12 @@ function coverTools(shell,row){
     },ratio);
    }catch(e){status(e.message,true);}
   });
+  const reset=button(panel,'Reset '+name+' Crop',()=>{
+   d[key]=null;d.changed=true;markDirty();refresh();status('Set the '+name+' crop again before publishing.');
+  });
   views.push(async()=>{
-   const draft=d,edit=d[key];btn.disabled=!(d.file||d.source||d.wide);
+   const draft=d,edit=d[key];btn.disabled=!!edit||!(d.file||d.source||d.wide);
+   reset.hidden=!edit;
    note.textContent=(ratio<1?'Article cards · 4:5':'Featured stories · 16:9')+(edit?' · Applied':d[out]?' · Current':' · Required');
    preview.style.display=d[out]||edit?'block':'none';
    if(d[out])preview.src=d[out];
