@@ -686,9 +686,10 @@ export class NewsroomPublisher extends WorkerEntrypoint {
   if(!response.ok)throw Error('Schedule unavailable');
   return response.json();
  }
- async published(id){
+ async published(id,strict=false){
   if(!slug(id))return false;
   const res=await this.env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch(PUBLIC_ORIGIN+ROUTES+'article-preview/'+id);
+  if(strict&&!res.ok&&res.status!==404)throw Error('Article visibility unavailable');
   return res.ok;
  }
  async publish(reportId,article,jpeg,live=null){
