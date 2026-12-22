@@ -307,10 +307,14 @@ const shareDefaults={
 const escapeMeta=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const plainMeta=v=>String(v??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
 function coverUrl(a){
- for(const value of [a.coverPhoto,a.coverSource,a.coverPortrait]){
-  if(typeof value!=='string'||!value||!validCreditPhoto(value))continue;
-  try{const url=new URL(value,PUBLIC_ORIGIN);if(url.protocol==='https:'&&!url.username&&!url.password)return url.href;}catch{}
- }
+ // Legacy single-image articles stored the original in coverPhoto.
+ // Never substitute a card crop, inline image or event photo for a missing original.
+ const original=a.coverSource||(!a.coverFrames&&!a.coverPortrait?a.coverPhoto:'');
+ if(!validCreditPhoto(original))return '';
+ try{
+  const url=new URL(original,PUBLIC_ORIGIN);
+  if(url.protocol==='https:'&&!url.username&&!url.password&&!url.pathname.startsWith('/api/bucsweb/gallery/'))return url.href;
+ }catch{}
  return '';
 }
 function articlePreview(a){
