@@ -222,6 +222,19 @@ body.homepage{background:#f7f7f5;color:#171717}
 .story-share-copy{flex-basis:100%;min-width:0;padding:.45rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:5px}
 .story-share-copy[hidden]{display:none}
 .live-list{display:grid;gap:.65rem;margin:.7rem 0}.front-panel .live-list{margin:.65rem .7rem 0}.live-game{background:#1b1816;color:#fff;border:1px solid #624129;border-radius:.65rem;padding:.7rem .85rem;font-size:.88rem;overflow-wrap:anywhere}.live-game strong{color:#ff903f;margin-right:.35rem}.live-game small{color:#d2c6bc}.live-team{display:flex;align-items:center;justify-content:space-between;font-weight:700;gap:.6rem}.live-team b{font-size:1.36rem;font-variant-numeric:tabular-nums;color:#ffac62}.live-game p{margin:.25rem 0}
+.event-album{margin:1.1rem 0;padding:1rem;background:#201c19;border-radius:.65rem;border:1px solid var(--line);overflow-wrap:anywhere}
+.event-album small,.event-album a{color:#ffb27c;font-weight:700}
+.event-album h3{margin:.25rem 0}
+.album-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:.8rem 0}
+.album-grid button{background:#0e0d0d;padding:0;overflow:hidden;aspect-ratio:4/3}
+.album-grid button:hover{border-color:var(--orange)}
+.album-grid button img,.album-viewer img{width:100%;height:100%;object-fit:contain;display:block}
+.album-viewer{background:#141211;color:white;width:min(96vw,1100px);padding:12px;border:1px solid #584335;border-radius:12px}
+.album-viewer::backdrop{background:#000e}
+.album-viewer div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.album-viewer img{height:65vh;height:65dvh;margin:.6rem auto;touch-action:pan-y pinch-zoom}
+.album-viewer small{display:block;text-align:center;margin-bottom:8px;overflow-wrap:anywhere}
+@media(max-width:640px){.album-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.event-album{padding:.7rem}}
 </style>
 </head>
 <body>
@@ -671,7 +684,7 @@ const storyMarkup=s=>{
   if(c.startsWith('## ')){const lines=c.split('\n'), heading=lines.shift().slice(3);return '<h2>'+escapeHTML(heading)+'</h2>'+lines.filter(Boolean).map(p=>bodyLine(p,s)).join('')}
   return c.split('\n').filter(Boolean).map(p=>bodyLine(p,s)).join('');
  }).join('');
- return intro(s.tag,s.title,s.deck)+(s.date?'<p class="story-date">By Tonkawa BucsWeb · '+storyDate(s)+'</p>':'')+tagLinks(storyTags(s))+storyShareMarkup(s)+ '<article class="card score-feature'+(feature?' feature-article':'')+'">'+(feature?'<nav class="story-anchor-nav" aria-label="In This Story"><button type="button" data-story-jump="season-chart">Scoring Chart</button><button type="button" data-story-jump="season-results">Full Results</button></nav>':'')+(s.headline?'<h2>'+escapeHTML(s.headline)+'</h2>':'')+storyCover(s)+body +storyButtons(s)+'</article>';
+ return intro(s.tag,s.title,s.deck)+(s.date?'<p class="story-date">By Tonkawa BucsWeb · '+storyDate(s)+'</p>':'')+tagLinks(storyTags(s))+storyShareMarkup(s)+ '<article class="card score-feature'+(feature?' feature-article':'')+'">'+(feature?'<nav class="story-anchor-nav" aria-label="In This Story"><button type="button" data-story-jump="season-chart">Scoring Chart</button><button type="button" data-story-jump="season-results">Full Results</button></nav>':'')+(s.headline?'<h2>'+escapeHTML(s.headline)+'</h2>':'')+storyCover(s)+body +storyButtons(s)+'<div data-albums></div></article>';
 };
 const sportCard=([id,name])=>'<a class="card sport" href="#sport/'+id+'"><h3>'+name+'</h3><small>Open Sport Coverage →</small></a>';
 const game=e=>'<div class="game"><time datetime="'+e.ts+'">'+localTime(e.time)+'</time><div><strong>'+e.title+'</strong><small>'+sports[e.sport]+'</small></div></div>';
@@ -934,6 +947,7 @@ function mediaFor(sport=''){
  return [...records,...additional];
 }
 const mediaCard=m=>'<article class="card media-card">'+(approvedImage(m.image)?'<img class="bracket" src="'+escapeHTML(approvedImage(m.image))+'" loading="lazy" alt="'+escapeHTML(m.alt||m.title)+'">':'')+'<h3>'+escapeHTML(m.title)+'</h3>'+(m.caption?'<p>'+escapeHTML(m.caption)+'</p>':'')+(m.image?photoCreditMarkup({title:m.creditTitle,link:m.creditLink}):'')+(m.link?src(escapeHTML(m.link),'View Media'):'')+'</article>';
+const albumHost=sport=>'<div data-albums="'+escapeHTML(sport)+'">'+(mediaFor(sport).length?'':'<div data-empty-media>'+mediaGrid(sport)+'</div>')+'</div>'+(mediaFor(sport).length?mediaGrid(sport):'');
 const mediaGrid=sport=>{const set=mediaFor(sport);return set.length?grid(set.map(mediaCard)):blank('No Media Yet','Photos, graphics, and videos will appear here as they’re added.');};
 const articleGrid=id=>{const by=sportsStories(id);return by.length?grid(by.map(storyCard)):blank('No Articles Yet','Stories tagged for this sport will appear here.');};
 function sportNav(id,cur){
@@ -952,7 +966,7 @@ function sport(route){
  const name=sports[id], coach=teamCoach(id,coaches[id]);
  const header=intro('Tonkawa Athletics',name,'Schedules, results, articles, and media for '+name.toLowerCase()+'.'+(coach?' Head Coach: '+coach+'.':''))+sportNav(id,section);
  if(section==='articles')return header+'<h2>'+name+' Articles</h2>'+articleGrid(id);
- if(section==='media')return header+'<h2>'+name+' Photos &amp; Media</h2>'+mediaGrid(id);
+ if(section==='media')return header+'<h2>'+name+' Photos &amp; Media</h2>'+albumHost(id);
  if(section==='schedule')return header+renderSportSchedule(id);
  const by=sportsStories(id),featured=by.slice(0,4);
  const articleArea=featured.length?'<div class="sport-story-feature">'+storySlider(featured,name+' Featured Stories','h3')+'</div>'+(by.length>featured.length?grid(by.slice(featured.length).map(storyCard)):''):articleGrid(id);
@@ -1102,6 +1116,58 @@ function wireArticleOwner(st){
   bar.append(del,status);v.prepend(bar);
 }
 
+function galleryViewer(album,index){
+ const dialog=document.createElement('dialog');
+ dialog.className='album-viewer';
+ dialog.setAttribute('aria-label',album.title);
+ dialog.innerHTML='<div><strong></strong><button type="button">Close</button></div><img alt=""><small></small><div><button type="button">← Prev</button><span></span><button type="button">Next →</button></div>';
+ const [close,prev,next]=dialog.querySelectorAll('button'),img=dialog.querySelector('img'),total=album.photos.length;
+ dialog.querySelector('strong').textContent=album.title;
+ function move(n){
+  index=(index+n+total)%total;
+  const photo=album.photos[index];
+  img.alt=album.title+' · Photo '+(index+1);
+  img.src='/api/bucsweb/gallery/'+photo.id;
+  dialog.querySelector('small').textContent=photo.credit?'Photo by '+photo.credit:'';
+  dialog.querySelector('span').textContent=(index+1)+' / '+total;
+ }
+ close.onclick=()=>dialog.close();
+ dialog.onclose=()=>dialog.remove();
+ prev.disabled=next.disabled=total===1;
+ prev.onclick=()=>move(-1);next.onclick=()=>move(1);
+ dialog.onkeydown=e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)};
+ let start;
+ img.ontouchstart=e=>start=e.touches.length===1?e.touches[0].clientX:null;
+ img.ontouchend=e=>{if(start==null)return;const dx=e.changedTouches[0].clientX-start;if(Math.abs(dx)>60)move(dx>0?-1:1)};
+ document.body.append(dialog);move(0);dialog.showModal();
+}
+async function loadGalleries(view,story,event){
+ const host=view.querySelector('[data-albums]');
+ if(!host)return;
+ try{
+  const response=await fetch('/api/bucsweb/galleries');
+  if(!response.ok)throw Error();
+  const albums=(await response.json()).filter(a=>a.photos.length&&(!story||a.stories.includes(story))&&(!event||a.event===event)&&(!host.dataset.albums||a.sport===host.dataset.albums));
+  if(!host.isConnected)return;
+  if(event)host.innerHTML='<a href="#photos">← All Photos &amp; Media</a>'+(albums.length?'':'<p>This album is unavailable.</p>');
+  for(const a of albums){
+   const section=document.createElement('section'),count=a.photos.length;
+   section.className='event-album';
+   const path='#photos/'+encodeURIComponent(a.event);
+   section.innerHTML='<small>'+escapeHTML(a.date)+' · '+count+(count===1?' photo':' photos')+'</small><h3>'+escapeHTML(story?'Game photos':a.title)+'</h3><div class="album-grid"></div>'+
+    (event?'':'<a href="'+escapeHTML(path)+'">View full gallery →</a> ')+(!story?a.stories.map(id=>'<a href="#story/'+encodeURIComponent(id)+'">Read story →</a>').join(' '):'');
+   a.photos.slice(0,event?count:4).forEach((photo,i)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.innerHTML='<img loading="lazy" src="/api/bucsweb/gallery/'+escapeHTML(photo.id)+'/thumb" alt="'+escapeHTML(a.title)+' · Photo '+(i+1)+'">';
+    button.onclick=()=>galleryViewer(a,i);
+    section.querySelector('.album-grid').append(button);
+   });
+   host.append(section);
+  }
+  if(albums.length||event)host.querySelector('[data-empty-media]')?.remove();
+ }catch{if(!story)host.textContent='Event photos are temporarily unavailable.'}
+}
 function show(move=true){
  const raw=routeHash().slice(1)||'home';
  if(raw==='content')return;
@@ -1125,14 +1191,16 @@ function show(move=true){
  page:()=>custom?storyMarkup({tag:'BucsWeb',title:textSafe(custom.title),deck:textSafe(custom.intro),body:custom.body||'',link:custom.link,action:textSafe(custom.action)}):notFound(),
  scores:()=>'<div data-score-page>'+scorePage()+'</div>',
  athletes:()=>athleteView(arg||'all'),
- photos:()=>intro('Buc Country','Photos &amp; Media','Game galleries, BucsWeb graphics, and videos from across Tonkawa sports.')+mediaGrid(''),
+ photos:()=>intro('Buc Country','Photos &amp; Media','Game galleries, BucsWeb graphics, and videos from across Tonkawa sports.')+albumHost(''),
  community:()=>intro('Buc Country','Community','Help BucsWeb cover more games, activities, and people across Tonkawa.')+grid([storyCard(stories.find(s=>s.id==='volunteers')),card('Submit A Tip','Send Scores, Photos &amp; Notes','Include the sport, date, opponent, and score or caption. Only send photos you have permission to share.','mailto:tonkawabucsweb@gmail.com','Email BucsWeb'),card('School Events','Beyond Varsity','See the school calendar for activities and events around Tonkawa.','https://www.tonkawa.k12.ok.us/events','View School Calendar')]),
  archive:()=>intro('Tonkawa History','Archives','Season recaps, championship memories, and old BucsWeb material as it is recovered.')+grid([storyCard(stories.find(s=>s.id==='season')),card('Football History','Back-To-Back State Titles','Tonkawa won the Class A title in 1999 and 2000, defeating Turpin 14–7 and Apache 52–24.'),card('Community Archive','Have An Old BucsWeb Photo Or Page?','Share the year and any details you know. Let us know who to credit.','#community','Contact BucsWeb')]),
  about:()=>intro('Independent Coverage','About BucsWeb','A home for Tonkawa Buccaneer sports, school activities, and the people who show up for them.')+grid([card('Editorial','What We Cover','Schedules, scores, brackets, athlete features, and Buc Country history.'),card('Get In Touch','Contact BucsWeb','Send a tip, a correction, or a volunteer note.','mailto:tonkawabucsweb@gmail.com','Email BucsWeb'),'<article class="card"><p class="kicker">Official Information</p><h3>Tonkawa Public Schools</h3><p>BucsWeb is independent. For official announcements, check the school directly.</p><ul class="school-links"><li>'+src(SCHOOL,'School Athletics Website')+'</li><li>'+src('https://www.facebook.com/tonkawaathletics/','Tonkawa Athletics On Facebook')+'</li><li>'+src('https://www.facebook.com/tonkawapublicschools/','Tonkawa Public Schools On Facebook')+'</li></ul></article>']),
  notes};
  document.body.classList.toggle('homepage',key==='home');
  stopFront();
+ document.querySelector('.album-viewer')?.close();
  v.innerHTML=(Object.hasOwn(views,key)?views[key]:notFound)();
+ loadGalleries(v,key==='story'?st?.id:'',key==='photos'?arg:'');
  refreshArticleOwnerUI();
  listenScores();
  if(v.querySelector('.front-feature'))initFront();

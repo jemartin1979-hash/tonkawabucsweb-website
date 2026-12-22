@@ -456,6 +456,17 @@ export class BucsWebEditor {
    return this.ctx.blockConcurrencyWhile(()=>publishReport(this.db,payload));
   }
   const now=Date.now(),url=new URL(req.url),action=url.pathname.slice(ROUTES.length);
+  if(req.method==='GET'&&(action==='galleries'||action.startsWith('gallery/'))){
+   const match=action.match(/^gallery\/([a-f0-9-]{36})(\/thumb)?$/);
+   if(!match&&action!=='galleries')return fail('Photo unavailable.',404);
+   try{
+    const ids=editorView(await this.db.get('site')).data.articles.filter(a=>visible(a)).map(a=>a.id);
+    const data=await this.env.SOCIAL.gallery(ids,match?.[1]||'',!!match?.[2]);
+    if(!match)return json(data);
+    if(!data)return fail('Photo unavailable.',404);
+    return new Response(data,{headers:{...security,'Content-Type':'image/jpeg','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; sandbox"}});
+   }catch{return fail('Gallery temporarily unavailable.',503)}
+  }
   if(req.method==='GET'&&action==='live-scores'){
    if(req.headers.get('Upgrade')?.toLowerCase()==='websocket'){
     if(!['https://tonkawabucsweb.com','https://www.tonkawabucsweb.com'].includes(req.headers.get('Origin')))return fail('Invalid origin.',403);
