@@ -16,7 +16,8 @@ const localDate=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',
 const slug=()=>crypto.randomUUID().slice(0,12);
 let doc=null,owner=null,section='articles',sel=-1,dirty=false,liveIds=new Set();
 const initialRoute=new URLSearchParams(location.search);
-const updateLiveIds=()=>{liveIds=new Set(doc.data.articles.map(a=>a.id));};
+let liveCovers=new Map(),validationActive=false;
+const updateLiveIds=()=>{liveIds=new Set(doc.data.articles.map(a=>a.id));liveCovers=new Map(doc.data.articles.map(a=>[a.id,{wide:a.coverPhoto||'',tall:a.coverPortrait||''}]));validationActive=false;};
 const cleanToken=location.hash.slice(1);if(cleanToken)history.replaceState(null,'',location.pathname+location.search);
 const tabs={
  articles:['Articles',[['title','Headline'],['date','Article Date','date'],['publishedTime','Publication Time (Central)','time'],['sport','Sport Or Category','category'],['tag','Display Category'],['tags','Tags (Comma-Separated)'],['deck','Short Summary','textarea'],['headline','Optional Inside Headline'],['body','Article Body','textarea'],['link','Optional Button Link'],['action','Button Label'],['id','Article Link ID']]],
@@ -189,10 +190,67 @@ function socialEditor(shell,row){
  caption.oninput=()=>{d.caption=caption.value;d.changed=true;markDirty();refresh()};
  refresh();
 }
+const requiredFields={articles:['id','title','date','body'],games:['id','sport','date','time','title'],teams:['id','name','group'],navigation:['label','link'],pages:['id','title'],brackets:['id','title'],media:['id','sport','title'],scores:['0','1','2'],football:['0','2'],softball:['0','1','2'],boysCrossCountry:['0','2'],girlsCrossCountry:['0','2'],schoolBasketball:['0','1','2','4'],boysWrestling:['0','1','2'],girlsWrestling:['0','1','2']};
+function rowIssues(kind,index,row){
+ const missing=[],push=(key,message)=>missing.push({kind,index,key,message});
+ const labels=Object.fromEntries(tabs[kind][1].map(([key,label])=>[key,label]));
+ for(const key of requiredFields[kind]||[]){
+  if(typeof row[key]!=='string'||!row[key].trim())push(key,(labels[key]||key)+' is required.');
+ }
+ if(kind==='articles'){
+  if((!liveIds.has(row.id)||(section==='articles'&&doc.data.articles[sel]===row))&&!row.publishedTime)push('publishedTime','Publication time is required.');
+  const d=coverDrafts.get(row),old=liveCovers.get(row.id);
+  const legacy=old&&!old.tall&&!row.coverPortrait&&(row.coverPhoto||'')===old.wide&&!d?.changed;
+  if(!legacy){
+   if(!(d?coverReady(d,'wide','landscape'):row.coverPhoto))push('cover-landscape','Choose a main image and set the landscape crop.');
+   if(!(d?coverReady(d,'tall','portrait'):row.coverPortrait))push('cover-portrait','Choose a separate portrait image or crop the main image.');
+  }
+  for(const [i,b] of (row.buttons||[]).entries()){
+   if(!b.label?.trim())push('button-label-'+i,'Button label is required.');
+   if(!b.link?.trim())push('button-link-'+i,'Button link is required.');
+  }
+ }
+ return missing;
+}
+function allPublicationIssues(){
+ return Object.keys(tabs).flatMap(kind=>(doc.data[kind]||[]).flatMap((row,index)=>rowIssues(kind,index,row)));
+}
+function clearValidation(){
+ for(const el of app.querySelectorAll('.publication-error-text'))el.remove();
+ for(const el of app.querySelectorAll('[data-publication-invalid]')){el.removeAttribute('data-publication-invalid');el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby');el.classList.remove('publication-invalid');}
+}
+function highlightIssues(issues,focus=false){
+ clearValidation();
+ let first=null;
+ for(const issue of issues){
+  if(issue.kind!==section||issue.index!==sel)continue;
+  let target=app.querySelector('[data-validation-key="'+issue.key+'"]')||app.querySelector('[name="'+issue.key+'"]');
+  if(issue.key==='body'&&target?.closest('label')?.hidden)target=app.querySelector('.visual-editor');
+  if(!target)continue;
+  target.classList.add('publication-invalid');target.dataset.publicationInvalid='true';target.setAttribute('aria-invalid','true');
+  const message=document.createElement('p');message.className='publication-error-text';message.textContent=issue.message;message.id='publication-error-'+issue.key;message.setAttribute('role','alert');target.setAttribute('aria-describedby',message.id);
+  if(target.dataset.validationKey)target.append(message);else target.after(message);
+  first ||= target;
+ }
+ if(focus&&first){first.scrollIntoView({block:'center',behavior:'smooth'});(first.matches('input,select,textarea,[contenteditable]')?first:first.querySelector('input,button:not(:disabled)'))?.focus({preventScroll:true});}
+}
+function showPublicationIssues(issues){
+ if(!issues.length)return false;
+ validationActive=true;
+ const selected=issues.find(i=>i.kind===section&&i.index===sel)||issues[0];
+ if(selected.kind!==section||selected.index!==sel){section=selected.kind;sel=selected.index;render();routeEditor();}
+ highlightIssues(issues,true);
+ status('Publication blocked: '+issues.length+' missing required field'+(issues.length===1?'':'s')+'. Correct the red highlighted fields and try again.',true);
+ return true;
+}
+function refreshPublicationIssues(){
+ if(validationActive&&doc&&tabs[section]&&doc.data[section]?.[sel])highlightIssues(rowIssues(section,sel,doc.data[section][sel]));
+}
+
 async function publish(){
  if(sponsorDirty){status('Save or discard your sponsor changes before publishing site content.',true);return;}
  const article=section==='articles'?doc.data.articles[sel]:null;
- if(article&&(!article.date||!article.publishedTime))return status('Enter the publication date and Central time.',true);
+ if(showPublicationIssues(allPublicationIssues()))return;
  const choices=socialChoices();
  const review=choices.find(c=>c.enabled&&(!c.caption||c.caption.length>480||/https?:\/\/|www\./i.test(c.caption)));
  if(review){
@@ -209,6 +267,7 @@ async function publish(){
   const info=error||'Review your Facebook caption, then click Publish Changes to confirm. Nothing has been published yet.';
   status(info,!!error);const panel=app.querySelector('.facebook-panel');
   panel.querySelector('[role=status]').textContent=info;
+  if(error){validationActive=true;highlightIssues([{kind:'articles',index:sel,key:'facebook-caption',message:info}]);}
   panel.scrollIntoView({block:'center'});panel.querySelector('textarea').focus({preventScroll:true});return;
  }
  if(doc.data.articles.some(a=>socialDraft(a).busy))return status('Wait for caption generation to finish.');
@@ -225,7 +284,7 @@ async function publish(){
  }catch(e){status(e.message,true)}
  finally{app.inert=false}
 }
-function markDirty(){dirty=true;document.getElementById('publish').disabled=false;for(const b of app.querySelectorAll('.publish-local'))b.disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Future articles will appear at their scheduled Central time.';}
+function markDirty(){dirty=true;refreshPublicationIssues();document.getElementById('publish').disabled=false;for(const b of app.querySelectorAll('.publish-local'))b.disabled=false;document.getElementById('editing-tip').textContent='Unsaved changes. Future articles will appear at their scheduled Central time.';}
 
 function supportedPhoto(file){
  if(!file||file.size>15*1024*1024||!file.size)return false;
@@ -376,12 +435,16 @@ async function makeJPEG(file,edit){
  const url=URL.createObjectURL(file);
  try{
   const im=new Image();im.src=url;await im.decode();
-  checkPhotoDimensions(im);const r=savedCropRect(im.naturalWidth,im.naturalHeight,edit);
+  checkPhotoDimensions(im);const fit=edit?.fit===4/5;const r=savedCropRect(im.naturalWidth,im.naturalHeight,fit?null:edit);
   const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');
   for(const max of [1600,1240,900]){
    const ratio=Math.min(1,max/Math.max(r.w,r.h));
-   canvas.width=Math.max(1,Math.round(r.w*ratio));canvas.height=Math.max(1,Math.round(r.h*ratio));
-   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(im,r.x,r.y,r.w,r.h,0,0,canvas.width,canvas.height);
+   const w=Math.max(1,Math.round(r.w*ratio)),h=Math.max(1,Math.round(r.h*ratio));
+   canvas.width=fit?Math.max(w,Math.round(h*4/5)):w;canvas.height=fit?Math.max(h,Math.round(w*5/4)):h;
+   if(Math.max(canvas.width,canvas.height)>max){const scale=max/Math.max(canvas.width,canvas.height);canvas.width=Math.round(canvas.width*scale);canvas.height=Math.round(canvas.height*scale);}
+   ctx.fillStyle=fit?'#191919':'#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
+   const scale=Math.min(canvas.width/w,canvas.height/h),dw=w*scale,dh=h*scale;
+   ctx.drawImage(im,r.x,r.y,r.w,r.h,(canvas.width-dw)/2,(canvas.height-dh)/2,dw,dh);
    for(const quality of [.84,.71,.56]){
     const data=canvas.toDataURL('image/jpeg',quality).split(',')[1];
     if(data&&data.length<=600000)return data;
@@ -537,73 +600,102 @@ function attachedCreditPhotos(row,body){
  return [...new Set(keys.filter(Boolean))];
 }
 const coverDrafts=new WeakMap();
+const coverReady=(d,out,key)=>!!(d?.[out]||d?.[key]);
 async function prepareCovers(rows){
  for(const row of rows){
   const d=coverDrafts.get(row);
-  if(d?.changed&&(!d.landscape||!d.portrait))throw Error('Apply both crops for '+(row.title||'the article')+' before publishing.');
+  if(d?.changed&&(!coverReady(d,'wide','landscape')||!coverReady(d,'tall','portrait')))throw Error('Apply both cover layouts for '+(row.title||'the article')+' before publishing.');
  }
  for(const row of rows){
   const d=coverDrafts.get(row);if(!d?.changed)continue;
-  async function upload(edit){return (await api('upload-photo',{jpeg:await makeJPEG(d.file,edit)})).url;}
-  d.source ||= await upload(null);
-  d.wide ||= await upload(d.landscape);
-  d.tall ||= await upload(d.portrait);
-  Object.assign(row,{coverSource:d.source,coverPhoto:d.wide,coverPortrait:d.tall,coverFrames:JSON.stringify([d.landscape,d.portrait]),portraitAlt:row.coverAlt||''});
+  const upload=async(file,edit)=>(await api('upload-photo',{jpeg:await makeJPEG(file,edit)})).url;
+  if(!d.source&&d.file)d.source=await upload(d.file,null);
+  if(!d.source&&/^\/api\/bucsweb\/photo\/[a-f0-9]{32}$/.test(d.wide||''))d.source=d.wide;
+  if(!d.wide)d.wide=await upload(d.file,d.landscape);
+  if(d.portraitFile&&!d.portraitSource)d.portraitSource=await upload(d.portraitFile,null);
+  if(!d.tall)d.tall=await upload(d.portraitFile||d.file,d.portrait);
+  Object.assign(row,{coverPhoto:d.wide,coverPortrait:d.tall,coverFrames:JSON.stringify([d.landscape||null,d.portrait||null]),portraitAlt:row.portraitAlt||row.coverAlt||''});
+  if(d.source)row.coverSource=d.source;else delete row.coverSource;
+  if(d.portraitSource)row.coverPortraitSource=d.portraitSource;else delete row.coverPortraitSource;
  }
 }
 function coverTools(shell,row){
  const area=div(shell,'article-tools');
- add(area,'h3','Cover Photo');
- add(area,'p','Choose one photo and set both crops. The uncropped photo appears in the article; crops appear only in story previews.').className='muted';
+ add(area,'h3','Cover Photos');
+ add(area,'p','Use the main image for the article and social sharing. Crop it for both previews, or upload a separate portrait image for article cards.').className='muted';
  const g=div(area,'grid'),original=add(g,'img');
- original.alt='Cover source';original.style.cssText='max-width:100%;max-height:180px;object-fit:contain';
+ original.alt='Main cover source';original.style.cssText='max-width:100%;max-height:180px;object-fit:contain';
  let d=coverDrafts.get(row);
  if(!d){
   let frames=[];try{frames=JSON.parse(row.coverFrames||'[]')}catch{}
-  d={source:row.coverSource,wide:row.coverPhoto,tall:row.coverPortrait,landscape:frames[0],portrait:frames[1]};
+  d={source:row.coverSource,wide:row.coverPhoto,tall:row.coverPortrait,portraitSource:row.coverPortraitSource,landscape:frames[0],portrait:frames[1]};
   coverDrafts.set(row,d);
  }
- photoChooser(g,'cover-file','Choose Cover Photo',{onChoose:file=>{
-  d={file,changed:true};coverDrafts.set(row,d);markDirty();refresh();status('Photo selected. Apply both crops.');
+ photoChooser(g,'cover-file','Choose Main Cover Photo',{onChoose:file=>{
+  const separate=d.portraitFile||d.portraitSource;
+  d={file,changed:true,...(separate?{portraitFile:d.portraitFile,portraitSource:d.portraitSource,tall:d.tall,portrait:d.portrait}:{})};
+  coverDrafts.set(row,d);markDirty();refresh();status('Main photo selected. Set the landscape crop'+(separate?' or keep the separate portrait.':' and choose or crop the portrait.'));
  }});
  const fields=div(area,'grid');
- for(const [key,label,max] of [['coverAlt','Image Description (Optional)',180],['coverCreditTitle','Photo Credit Title (Optional)',180],['coverCreditLink','Photo Credit Link (Optional)',1500]]){
+ for(const [key,label,max] of [['coverAlt','Main Image Description (Optional)',180],['portraitAlt','Portrait Image Description (Optional)',180],['coverCreditTitle','Photo Credit Title (Optional)',180],['coverCreditLink','Photo Credit Link (Optional)',1500]]){
   const input=field(fields,key,label,row[key]||'');input.maxLength=max;
-  input.oninput=()=>{row[key]=input.value.trim();if(key==='coverAlt')row.portraitAlt=row[key];markDirty();};
+  input.oninput=()=>{row[key]=input.value.trim();markDirty();};
  }
  const panels=div(area,'grid'),views=[];
  for(const [name,key,out,ratio] of [['Landscape','landscape','wide',16/9],['Portrait','portrait','tall',4/5]]){
-  const panel=div(panels,'article-tools'),preview=add(panel,'img');
-  preview.style.cssText='display:block;width:100%;max-width:'+(ratio<1?144:320)+'px;aspect-ratio:'+ratio+';object-fit:cover;border-radius:7px;margin-bottom:8px';
+  const panel=div(panels,'article-tools');panel.dataset.validationKey='cover-'+key;
+  add(panel,'h4',name+' Cover');
+  const preview=add(panel,'img');
+  preview.style.cssText='display:block;width:100%;max-width:'+(ratio<1?144:320)+'px;aspect-ratio:'+ratio+';object-fit:contain;background:#191919;border-radius:7px;margin-bottom:8px';
   preview.alt=name+' preview';
   const note=add(panel,'p');
+  const portrait=key==='portrait';
+  function fileFor(draft){return portrait&&(draft.portraitFile||draft.portraitSource)?draft.portraitFile:draft.file;}
+  function urlFor(draft){return portrait&&draft.portraitSource?draft.portraitSource:draft.source||draft.wide;}
+  async function getFile(draft){
+   if(fileFor(draft))return fileFor(draft);
+   const r=await fetch(urlFor(draft),{credentials:'same-origin'});
+   if(!r.ok)throw Error('Choose the original photo again.');
+   const file=new File([await r.blob()],'cover.jpg',{type:'image/jpeg'});
+   if(portrait&&draft.portraitSource)draft.portraitFile=file;else draft.file=file;
+   return file;
+  }
+  if(portrait)photoChooser(panel,'portrait-cover-file','Choose Separate Portrait Image',{onChoose:file=>{
+   d.portraitFile=file;d.portraitSource=null;d.tall=null;d.portrait={fit:4/5};d.changed=true;markDirty();refresh();status('Separate portrait selected. The entire image will fit the portrait card; crop it instead if you prefer.');
+  }});
   const btn=button(panel,'Set '+name+' Crop',async()=>{
    const draft=d;
    try{
-    if(!draft.file){
-     const r=await fetch(draft.source||draft.wide,{credentials:'same-origin'});
-     if(!r.ok)throw Error('Choose the original photo again.');
-     draft.file=new File([await r.blob()],'cover.jpg',{type:'image/jpeg'});
-    }
+    const file=await getFile(draft);
     if(d!==draft)return;
-    await openCropDialog(d.file,d[key],btn,edit=>{
+    await openCropDialog(file,d[key]?.fit?null:d[key],btn,edit=>{
      if(d!==draft)return;
      d[key]=edit;d[out]=null;d.changed=true;markDirty();refresh();
-     status(d.landscape&&d.portrait?'Both crops applied. Ready to publish.':name+' applied. Set the other crop.');
+     status(coverReady(d,'wide','landscape')&&coverReady(d,'tall','portrait')?'Both cover layouts ready to publish.':name+' applied. Set the other cover.');
     },ratio);
    }catch(e){status(e.message,true);}
   });
+  const fit=portrait?button(panel,'Fit Entire Portrait Image',async()=>{
+   const draft=d;
+   try{await getFile(draft);if(d!==draft)return;d.portrait={fit:4/5};d.tall=null;d.changed=true;markDirty();refresh();status('Full portrait image fitted without cropping.');}catch(e){status(e.message,true);}
+  }):null;
+  const shared=portrait?button(panel,'Use Main Image Instead',()=>{
+   d.portraitFile=null;d.portraitSource=null;d.tall=null;d.portrait=null;d.changed=true;markDirty();refresh();status('Portrait now uses the main image. Set its crop or fit.');
+  }):null;
   const reset=button(panel,'Reset '+name+' Crop',()=>{
-   d[key]=null;d.changed=true;markDirty();refresh();status('Set the '+name+' crop again before publishing.');
+   if(!portrait&&!d.source&&d.wide)d.source=d.wide;
+   d[key]=null;d[out]=null;d.changed=true;markDirty();refresh();status('Set the '+name+' cover again before publishing.');
   });
   views.push(async()=>{
-   const draft=d,edit=d[key];btn.disabled=!!edit||!(d.file||d.source||d.wide);
-   reset.hidden=!edit;
-   note.textContent=(ratio<1?'Article cards · 4:5':'Featured stories · 16:9')+(edit?' · Applied':d[out]?' · Current':' · Required');
+   const draft=d,edit=d[key],available=!!(fileFor(d)||urlFor(d));
+   btn.disabled=!available;if(fit)fit.disabled=!available;
+   if(shared)shared.hidden=!(d.portraitFile||d.portraitSource);
+   reset.hidden=!edit&&!d[out];
+   note.textContent=(portrait?'Article cards · 4:5'+(d.portraitFile||d.portraitSource?' · Separate image':' · Main image'):'Featured stories · 16:9')+(edit?.fit?' · Full image fitted':edit?' · Applied':d[out]?' · Current':' · Required');
    preview.style.display=d[out]||edit?'block':'none';
    if(d[out])preview.src=d[out];
    else if(edit)try{
-    const jpeg=await makeJPEG(d.file,edit);
+    const jpeg=await makeJPEG(await getFile(draft),edit);
     if(d===draft&&edit===d[key])preview.src='data:image/jpeg;base64,'+jpeg;
    }catch(e){status(e.message,true);}
   });
@@ -886,6 +978,7 @@ function render(){
   if(section==='articles'&&liveIds.has(row.id))button(controls,'Delete Article',()=>moderateArticle('delete-article',row.id,row.title),'danger');
   else button(controls,section==='articles'?'Discard New Article':'Remove Entry',()=>{if(confirm('Remove “'+display(row)+'”? It will stay on the public site until you publish.')){rows.splice(sel,1);sel=Math.min(sel,rows.length-1);dirty=true;render();}},'danger');
  }else add(shell,'p','No entries here yet. Choose Add New to start.').className='empty';
+ refreshPublicationIssues();
 }
 window.addEventListener('beforeunload',e=>{if(dirty||sponsorDirty){e.preventDefault();e.returnValue='';}});
 init();

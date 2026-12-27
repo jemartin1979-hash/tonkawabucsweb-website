@@ -22,7 +22,7 @@ function visible(a,now=new Date()){
  const prior=centralNow(new Date(+now-3600000));
  return [ct,prior].some(x=>x.date+'T'+x.publishedTime>=target);
 }
-const attachedPhotos=data=>new Set((data?.articles||[]).flatMap(a=>[...(a.bodyFormat==='html'?htmlPhotoLinks(a.body):photoLinks(a.body)),coverId(a.coverSource),coverId(a.coverPhoto),coverId(a.coverPortrait)].filter(Boolean)));
+const attachedPhotos=data=>new Set((data?.articles||[]).flatMap(a=>[...(a.bodyFormat==='html'?htmlPhotoLinks(a.body):photoLinks(a.body)),coverId(a.coverSource),coverId(a.coverPhoto),coverId(a.coverPortrait),coverId(a.coverPortraitSource)].filter(Boolean)));
 const asHex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
 const random=(len=32)=>asHex(crypto.getRandomValues(new Uint8Array(len)));
 const digest=async s=>asHex(await crypto.subtle.digest('SHA-256',encoder.encode(s)));
@@ -246,7 +246,7 @@ const validCreditPhoto=v=>typeof v==='string'&&v.length<=1500&&(/^\/(?:media\/[a
 const validPhotoCredits=v=>Array.isArray(v)&&v.length<=100&&v.every(c=>c&&typeof c==='object'&&!Array.isArray(c)&&Object.keys(c).every(k=>['url','title','link'].includes(k))&&validCreditPhoto(c.url)&&validCreditTitle(c.title)&&validCreditLink(c.link))&&new Set(v.map(c=>c.url)).size===v.length;
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 const sheetFields={
- articles:['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags','coverPhoto','coverSource','coverFrames','coverPortrait','portraitAlt','coverAlt','coverCreditTitle','coverCreditLink','photoCredits','bodyFormat','buttons'],
+ articles:['id','sport','tag','title','deck','headline','body','link','action','date','publishedTime','tags','coverPhoto','coverSource','coverFrames','coverPortrait','coverPortraitSource','portraitAlt','coverAlt','coverCreditTitle','coverCreditLink','photoCredits','bodyFormat','buttons'],
  games:['id','sport','date','label','time','ts','title','place','url','sourceLabel'],
  navigation:['label','link','group'],
  teams:['id','name','group','coach'],
@@ -284,6 +284,7 @@ function validate(data){
    if(sheet==='articles'&&row.buttons!==undefined&&(!Array.isArray(row.buttons)||row.buttons.length>8||row.buttons.some(a=>!a||Array.isArray(a)||typeof a!=='object'||Object.keys(a).some(k=>k!=='label'&&k!=='link')||typeof a.label!=='string'||!a.label.trim()||a.label.length>110||typeof a.link!=='string'||!a.link.trim()||!allowedLink(a.link))))return prefix+'Add a label and a valid HTTPS link or site anchor to each button (up to eight).';
    if(sheet==='articles'&&row.bodyFormat&&!['text','html'].includes(row.bodyFormat))return prefix+'Choose Text or HTML Source.';
    if(sheet==='articles'&&row.coverSource&&(!coverId(row.coverSource)||!row.coverFrames||!row.coverPortrait))return prefix+'Apply both crops to your cover.';
+   if(sheet==='articles'&&row.coverPortraitSource&&(!coverId(row.coverPortraitSource)||!row.coverPortrait||!row.coverPhoto))return prefix+'Choose a valid separate portrait source.';
    if(sheet==='articles'&&row.coverPortrait&&(!coverId(row.coverPortrait)||!row.coverPhoto||row.coverPortrait===row.coverPhoto||(row.portraitAlt!=null&&(typeof row.portraitAlt!=='string'||row.portraitAlt.length>180))))return prefix+'Apply both crops to the cover photo.';
    if(sheet==='articles'&&row.coverPhoto&&(!coverId(row.coverPhoto)||(row.coverAlt!=null&&(typeof row.coverAlt!=='string'||row.coverAlt.length>180))))return prefix+'Choose a valid cover photo. An image description is optional, up to 180 characters.';
    if(sheet==='articles'&&(!validCreditTitle(row.coverCreditTitle)||!validCreditLink(row.coverCreditLink)||(row.photoCredits!==undefined&&!validPhotoCredits(row.photoCredits))))return prefix+'Use optional credit titles up to 180 characters and valid HTTPS credit links.';
@@ -491,7 +492,7 @@ export class BucsWebEditor {
    }
    return json(await publicBoards(this.db));
   }
-  if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,sponsors:publicSponsors(await this.db.get('sponsor-placements'),centralNow().date),publicBoards:await publicBoards(this.db),articles:site.data.articles.filter(a=>visible(a)).map(({coverFrames,...article})=>article),deletedArticleIds:site.articleTrash.concat(site.data.articles.filter(a=>!visible(a))).map(a=>a.id)});}
+  if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,sponsors:publicSponsors(await this.db.get('sponsor-placements'),centralNow().date),publicBoards:await publicBoards(this.db),articles:site.data.articles.filter(a=>visible(a)).map(({coverFrames,coverPortraitSource,...article})=>article),deletedArticleIds:site.articleTrash.concat(site.data.articles.filter(a=>!visible(a))).map(a=>a.id)});}
   if(req.method==='GET'&&action.startsWith('article-preview/')){
    const id=action.slice('article-preview/'.length);
    if(!slug(id))return fail('Article not found.',404);
