@@ -223,6 +223,9 @@ function winterSchedule(data){
 const tagChoices=["athlete-spotlight","basketball","boys-basketball","boys-wrestling","broadcast","college-commitments","college-signing","college-signings","community","dual","football","game-preview","game-recap","gameday","girls-basketball","girls-wrestling","highlight","lineman-of-the-week","player-of-the-week","quick-6","results","school-activities","spotlight","state-championships","team-spotlight","tournament","volunteers","wrestling","year-in-review"];
 function editorView(doc){
  let data=winterSchedule(withScheduleCorrections({...fallback,...doc?.data}));
+ // Add the youth club recap to older owner snapshots; do not touch scores or schedules.
+ const youthRecap=fallback.articles?.find(a=>a.id==='tonkawa-takedown-club-skiatook-smakdown-2026');
+ if(youthRecap&&Array.isArray(data.articles)&&!data.articles.some(a=>a?.id===youthRecap.id||(/skiatook smakdown/i.test(a?.title||'')&&/takedown club/i.test(a?.title||''))))data={...data,articles:[youthRecap,...data.articles]};
  if(!doc?.crescentCoverMigrated)data=applyCrescentCover(data);
  const trash=articleTrash(doc), removed=new Set(trash.map(a=>a.id));
  if(removed.size)data.articles=data.articles.filter(a=>!removed.has(a.id));
