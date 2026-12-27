@@ -1057,11 +1057,27 @@ function checkArticleOwner(){
  if(!ownerCheck)ownerCheck=fetch('/api/bucsweb/session',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>v?.signedIn===true).catch(()=>false).finally(()=>{ownerCheck=null;});
  return ownerCheck;
 }
+// A fragment is not sent to a social crawler. Copying a story card must yield
+// its real server-rendered permalink rather than the homepage with a #story suffix.
+const publishedStoryIds=new Set((globalThis.BUCS_DATA?.articles||[]).map(a=>a.id));
+function storyLinkId(anchor){
+ let url;try{url=new URL(anchor.getAttribute('href'),location.href)}catch{return ''}
+ if(url.origin!==location.origin)return '';
+ const path=url.pathname.match(/^\/story\/([a-z0-9][a-z0-9-]{0,79})$/);
+ const fragment=url.hash.match(/^#story\/([a-z0-9][a-z0-9-]{0,79})$/);
+ if(fragment&&(url.pathname==='/'||path))return fragment[1];
+ return path&&(!url.hash||url.hash==='#content')?path[1]:'';
+}
+function normalizeStoryLinks(root){
+ for(const a of root.querySelectorAll('a[href]')){
+  const id=storyLinkId(a);if(!publishedStoryIds.has(id))continue;
+  const href='/story/'+encodeURIComponent(id);
+  if(a.getAttribute('href')!==href)a.setAttribute('href',href);
+ }
+}
 function linkedStory(anchor){
- let url;try{url=new URL(anchor.getAttribute('href'),location.href)}catch{return null}
- if(url.origin!==location.origin||url.pathname!=='/'&&url.pathname!==location.pathname)return null;
- const match=url.hash.match(/^#story\/([a-z0-9][a-z0-9-]{0,79})$/);
- return match?stories.find(s=>s.id===match[1])||null:null;
+ const id=storyLinkId(anchor);
+ return id?stories.find(s=>s.id===id)||null:null;
 }
 function decorateArticlePencils(){
  for(const anchor of [...v.querySelectorAll('a[href]')]){
@@ -1247,6 +1263,7 @@ function show(move=true){
  stopFront();
  document.querySelector('.album-viewer')?.close();
  v.innerHTML=(Object.hasOwn(views,key)?views[key]:notFound)();
+ normalizeStoryLinks(v);
  insertCommunitySponsor(key,arg,st);
  loadGalleries(v,key==='story'?st?.id:'',key==='photos'?arg:'');
  refreshArticleOwnerUI();
@@ -1312,6 +1329,8 @@ if(new URLSearchParams(location.search).get('editorArticlePreview')==='1'&&windo
  });
 }else{
  show(false);renderedLocation=location.href;
+ // Galleries and live-score cards may insert additional story links after rendering.
+ new MutationObserver(()=>normalizeStoryLinks(v)).observe(v,{childList:true,subtree:true});
  window.addEventListener('focus',refreshArticleOwnerUI);
  window.addEventListener('pageshow',e=>{if(e.persisted)refreshArticleOwnerUI()});
  if(new URLSearchParams(location.search).get('articleRemoved')==='1'&&location.hash==='#news'){
