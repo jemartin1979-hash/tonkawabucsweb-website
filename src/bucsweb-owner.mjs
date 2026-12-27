@@ -1,5 +1,6 @@
 import {WorkerEntrypoint} from 'cloudflare:workers';
 import seed from './bucsweb-content.json';
+import {normalizeSponsorPlacements,sponsorSettings,publicSponsors,smallEvent,recordView,analyticsSummary,sweepAnalytics} from './bucsweb-insights.mjs';
 const ACTIVATION={"proof":"b8020d0c70b2272617b7fd7b684af70ff3183eb821cb5c4fbac06c06c417e29e","tokenHash":"eae5578480158e455b9f2780cfcb3447877ba58b498e3630d6f7887e2ce456ff"};
 const OWNER='bucsweb', EMAIL='tonkawabucsweb@gmail.com';
 const ROUTES='/api/bucsweb/';
@@ -384,7 +385,7 @@ export default {async fetch(req,env){
  }
  if(!p.startsWith(ROUTES))return fail('Not found.',404);
  if(!noWrite.includes(req.method)&&(req.headers.get('Origin')!==u.origin||req.headers.get('Sec-Fetch-Site')==='cross-site'||!req.headers.get('Content-Type')?.startsWith('application/json')))return fail('Invalid request origin.',403);
- try{return await env.EDITOR.getByName('tonkawabucsweb-owner-v1').fetch(req)}
+ try{return await env.EDITOR.getByName(p===ROUTES+'analytics-view'?'tonkawabucsweb-analytics-v1':'tonkawabucsweb-owner-v1').fetch(req)}
  catch(e){console.error('BucsWeb editor operation failed:',e?.name);return p.endsWith('/content.js')?contentJs(fallback):fail('The editor is temporarily unavailable.',503)}
 }};
 export class BucsWebEditor {
@@ -463,6 +464,12 @@ export class BucsWebEditor {
    return this.ctx.blockConcurrencyWhile(()=>publishReport(this.db,payload));
   }
   const now=Date.now(),url=new URL(req.url),action=url.pathname.slice(ROUTES.length);
+  if(req.method==='GET'&&req.url==='https://internal.invalid/private/analytics-summary')return json(await analyticsSummary(this.db,centralNow().date));
+  if(req.method==='POST'&&action==='analytics-view'){
+   let event;try{event=await smallEvent(req)}catch{return fail('Invalid event.',400)}
+   if(event)await recordView(this.db,centralNow().date,event,now);
+   return new Response(null,{status:204,headers:security});
+  }
   if(req.method==='GET'&&(action==='galleries'||action.startsWith('gallery/'))){
    const match=action.match(/^gallery\/([a-f0-9-]{36})(\/thumb)?$/);
    if(!match&&action!=='galleries')return fail('Photo unavailable.',404);
@@ -484,7 +491,7 @@ export class BucsWebEditor {
    }
    return json(await publicBoards(this.db));
   }
-  if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,publicBoards:await publicBoards(this.db),articles:site.data.articles.filter(a=>visible(a)).map(({coverFrames,...article})=>article),deletedArticleIds:site.articleTrash.concat(site.data.articles.filter(a=>!visible(a))).map(a=>a.id)});}
+  if(req.method==='GET'&&action==='content.js'){const site=editorView(await this.db.get('site'));return contentJs({...site.data,sponsors:publicSponsors(await this.db.get('sponsor-placements'),centralNow().date),publicBoards:await publicBoards(this.db),articles:site.data.articles.filter(a=>visible(a)).map(({coverFrames,...article})=>article),deletedArticleIds:site.articleTrash.concat(site.data.articles.filter(a=>!visible(a))).map(a=>a.id)});}
   if(req.method==='GET'&&action.startsWith('article-preview/')){
    const id=action.slice('article-preview/'.length);
    if(!slug(id))return fail('Article not found.',404);
@@ -505,6 +512,8 @@ export class BucsWebEditor {
   }
   if(req.method==='GET'&&action==='session')return json({signedIn:!!signed,setup:!account,...(signed?{username:OWNER,email:account.email}:{})});
   if(req.method==='GET'&&action==='site'&&signed)return this.adminView(await this.db.get('site'));
+  if(req.method==='GET'&&action==='analytics'&&signed)return this.env.EDITOR.getByName('tonkawabucsweb-analytics-v1').fetch('https://internal.invalid/private/analytics-summary');
+  if(req.method==='GET'&&action==='sponsors'&&signed)return json(sponsorSettings(await this.db.get('sponsor-placements')));
   if(req.method!=='POST')return fail(signed?'Not found.':'Please sign in.',signed?404:401);
   if(action==='upload-photo'&&!signed)return fail('Please sign in.',401);
   const limit=action==='save'?maxSize+60000:action==='facebook-caption'?48000:action==='upload-photo'?Math.ceil(maxPhoto*4/3)+1000:8000;
@@ -538,6 +547,15 @@ export class BucsWebEditor {
    return this.start(account,now);
   }
   if(!signed)return fail('Please sign in.',401);
+  if(action==='sponsors'){
+   let placements;try{placements=normalizeSponsorPlacements(b.placements)}catch(e){return fail(e.message)}
+   return this.ctx.blockConcurrencyWhile(async()=>{
+    if((await this.db.get('owner'))?.epoch!==account.epoch)return fail('Please sign in again.',401);
+    const saved=sponsorSettings(await this.db.get('sponsor-placements'));
+    if(b.version!==saved.version)return fail('Sponsor settings changed in another tab. Reload before saving.',409);
+    const next={version:saved.version+1,placements};await this.db.put('sponsor-placements',next);return json(next);
+   });
+  }
   if(action==='facebook-caption'){
    if(typeof b.title!=='string'||!b.title.trim()||typeof b.body!=='string'||!b.body.trim())return fail('Enter the article headline and body first.');
    const key='rate:admin-caption',old=await this.db.get(key);
@@ -666,7 +684,9 @@ export class BucsWebEditor {
   return json({ok:true,email:owner.email,username:OWNER},200,{'Set-Cookie':cookie(token)});
  }
  async alarm(){
-  const now=Date.now();let future=false;
+  const now=Date.now();
+  if(await this.db.get('analytics:enabled'))return sweepAnalytics(this.db,centralNow().date,now);
+  let future=false;
   for(const [prefix,key] of [['session:','expiry'],['rate:','until']]){
    let startAfter;while(true){const page=await this.db.list({prefix,limit:1000,...(startAfter?{startAfter}:{})});if(!page.size)break;
     const remove=[];for(const [id,v] of page){startAfter=id;if(v[key]<=now)remove.push(id);else future=true}

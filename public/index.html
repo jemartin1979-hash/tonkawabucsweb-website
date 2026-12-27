@@ -235,6 +235,7 @@ body.homepage{background:#f7f7f5;color:#171717}
 .album-viewer img{height:65vh;height:65dvh;margin:.6rem auto;touch-action:pan-y pinch-zoom}
 .album-viewer small{display:block;text-align:center;margin-bottom:8px;overflow-wrap:anywhere}
 @media(max-width:640px){.album-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.event-album{padding:.7rem}}
+.community-sponsor{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:1.2rem 0;padding:.9rem 1.1rem;border:1px solid var(--line);border-left:3px solid var(--orange);background:var(--panel);border-radius:.45rem;overflow-wrap:anywhere}.community-sponsor .sponsor-label{display:block;color:var(--muted);font-size:.73rem;letter-spacing:.07em;text-transform:uppercase;font-weight:750}.community-sponsor strong{display:block;font-size:1.15rem}.community-sponsor p{margin:.15rem 0 0;color:var(--muted);font-size:.9rem}.community-sponsor a{color:var(--orange);font-weight:750;flex-shrink:0}.community-sponsor>div{min-width:0}@media(max-width:600px){.community-sponsor{align-items:flex-start;flex-direction:column;gap:.45rem}}
 </style>
 </head>
 <body>
@@ -264,7 +265,7 @@ body.homepage{background:#f7f7f5;color:#171717}
       <div class="fine">Tonkawa BucsWeb is independent of Tonkawa Public Schools.</div>
       <div class="fine">A <a href="/leaving?to=https%3A%2F%2Fsaltforkdigital.com%2F" data-external-destination="https://saltforkdigital.com/">Salt Fork Digital</a> Project</div>
     </div>
-    <div><a href="https://reporter.tonkawabucsweb.com/newsroom/signin">Reporter Login</a> &nbsp;·&nbsp; <a href="/admin">Admin Login</a> &nbsp;·&nbsp; <a href="#about">About BucsWeb</a> &nbsp;·&nbsp; <a href="https://www.tonkawa.k12.ok.us/page/athletics">School Athletics</a></div>
+    <div><a href="https://reporter.tonkawabucsweb.com/newsroom/signin">Reporter Login</a> &nbsp;·&nbsp; <a href="/admin">Admin Login</a> &nbsp;·&nbsp; <a href="#about">About BucsWeb</a> &nbsp;·&nbsp; <a href="#privacy">Privacy</a> &nbsp;·&nbsp; <a href="https://www.tonkawa.k12.ok.us/page/athletics">School Athletics</a></div>
   </div>
 </footer>
 <script src="/api/bucsweb/content.js"></script>
@@ -440,7 +441,7 @@ const scores=cmsRows("scores",[
  ['Nov. 20, 2026','Quarterfinal','Tonkawa 52, Pocola 28'],
  ['Nov. 13, 2026','First Round','Tonkawa 13, Minco 0']
 ]);
-const pageNames={results:'Individual Results',home:'Home',schedule:'Schedules',scores:'Recent Scores',brackets:'Brackets',news:'News',athletes:'Athlete Spotlights',photos:'Photos & Media',community:'Community',archive:'Archives',about:'About BucsWeb',notes:'Preview Notes',sports:'All Sports',search:'Search'};
+const pageNames={results:'Individual Results',home:'Home',schedule:'Schedules',scores:'Recent Scores',brackets:'Brackets',news:'News',athletes:'Athlete Spotlights',photos:'Photos & Media',community:'Community',archive:'Archives',about:'About BucsWeb',notes:'Preview Notes',sports:'All Sports',search:'Search',privacy:'Privacy'};
 const v=document.getElementById('view');
 const escapeHTML=(s='')=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const parse=s=>{try{return decodeURIComponent(s)}catch{return ''}};
@@ -1168,6 +1169,51 @@ async function loadGalleries(view,story,event){
   if(albums.length||event)host.querySelector('[data-empty-media]')?.remove();
  }catch{if(!story)host.textContent='Event photos are temporarily unavailable.'}
 }
+let lastAnalyticsPage='',analyticsStarted=false;
+function referralSource(){
+ if(!document.referrer)return 'direct';
+ try{const h=new URL(document.referrer).hostname.toLowerCase().replace(/^www\./,'');
+  const domain=d=>h===d||h.endsWith('.'+d);
+  if(domain('tonkawabucsweb.com'))return 'internal';
+  if(domain('facebook.com')||domain('fb.com')||domain('fb.me'))return 'facebook';
+  if(domain('instagram.com'))return 'instagram';
+  if(domain('x.com')||domain('twitter.com')||domain('t.co'))return 'x';
+  if(/(^|\.)google\.[a-z.]+$/.test(h)||domain('bing.com')||domain('duckduckgo.com')||domain('yahoo.com'))return 'search';
+  if(['reddit.com','tiktok.com','youtube.com','threads.net','linkedin.com','snapchat.com'].some(domain))return 'other-social';
+ }catch{}
+ return 'other';
+}
+function trackPageView(key,arg,st){
+ if(window.top!==window||navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'||navigator.doNotTrack==='yes'||window.doNotTrack==='1')return;
+ let page='';
+ if(key==='story'&&st)page='story/'+st.id;
+ else if(key==='sport'){
+  const [id,sub='']=arg.split('/');
+  if(Object.hasOwn(sports,id)&&['','schedule','articles','media'].includes(sub))page='sport/'+id+(sub?'/'+sub:'');
+ }else if(['home','sports','schedule','scores','brackets','news','athletes','photos','community','archive','about','search','results','dual','page','privacy'].includes(key))page=key;
+ if(!page||page===lastAnalyticsPage)return;
+ lastAnalyticsPage=page;
+ const source=analyticsStarted?'internal':referralSource();analyticsStarted=true;
+ // Reuse the existing owner-session check so normal owner editing/review traffic is excluded.
+ void checkArticleOwner().then(signed=>{
+  if(signed)return;
+  return fetch('/api/bucsweb/analytics-view',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({page,source})});
+ }).catch(()=>{});
+}
+function insertCommunitySponsor(key,arg,st){
+ const slot=key==='home'?'home':key==='story'&&st?'article':key==='sport'&&Object.hasOwn(sports,arg)?'sport':'';
+ const sponsor=slot&&cms?.sponsors?.[slot];if(!sponsor?.name)return;
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(({type,value})=>[type,value]));
+ const day=parts.year+'-'+parts.month+'-'+parts.day;
+ if(sponsor.start&&sponsor.start>day||sponsor.end&&sponsor.end<day)return;
+ const node=document.createElement('aside');node.className='community-sponsor';node.setAttribute('aria-label','Community sponsorship');
+ const text=document.createElement('div'),label=document.createElement('span'),name=document.createElement('strong');label.className='sponsor-label';label.textContent='Sponsored · Community Sponsor';name.textContent=sponsor.name;text.append(label,name);
+ if(sponsor.message){const p=document.createElement('p');p.textContent=sponsor.message;text.append(p)}
+ node.append(text);
+ if(sponsor.url){try{const u=new URL(sponsor.url);if(u.protocol==='https:'&&!u.username&&!u.password){const a=document.createElement('a');a.href=u.href;a.rel='sponsored noopener noreferrer';a.textContent='Visit Sponsor ›';a.setAttribute('aria-label','Visit sponsor: '+sponsor.name);node.append(a)}}catch{}}
+ if(slot==='home'){const grid=v.querySelector('.front-grid');if(grid){grid.after(node);return}}
+ v.append(node);
+}
 function show(move=true){
  const raw=routeHash().slice(1)||'home';
  if(raw==='content')return;
@@ -1195,13 +1241,16 @@ function show(move=true){
  community:()=>intro('Buc Country','Community','Help BucsWeb cover more games, activities, and people across Tonkawa.')+grid([storyCard(stories.find(s=>s.id==='volunteers')),card('Submit A Tip','Send Scores, Photos &amp; Notes','Include the sport, date, opponent, and score or caption. Only send photos you have permission to share.','mailto:tonkawabucsweb@gmail.com','Email BucsWeb'),card('School Events','Beyond Varsity','See the school calendar for activities and events around Tonkawa.','https://www.tonkawa.k12.ok.us/events','View School Calendar')]),
  archive:()=>intro('Tonkawa History','Archives','Season recaps, championship memories, and old BucsWeb material as it is recovered.')+grid([storyCard(stories.find(s=>s.id==='season')),card('Football History','Back-To-Back State Titles','Tonkawa won the Class A title in 1999 and 2000, defeating Turpin 14–7 and Apache 52–24.'),card('Community Archive','Have An Old BucsWeb Photo Or Page?','Share the year and any details you know. Let us know who to credit.','#community','Contact BucsWeb')]),
  about:()=>intro('Independent Coverage','About BucsWeb','A home for Tonkawa Buccaneer sports, school activities, and the people who show up for them.')+grid([card('Editorial','What We Cover','Schedules, scores, brackets, athlete features, and Buc Country history.'),card('Get In Touch','Contact BucsWeb','Send a tip, a correction, or a volunteer note.','mailto:tonkawabucsweb@gmail.com','Email BucsWeb'),'<article class="card"><p class="kicker">Official Information</p><h3>Tonkawa Public Schools</h3><p>BucsWeb is independent. For official announcements, check the school directly.</p><ul class="school-links"><li>'+src(SCHOOL,'School Athletics Website')+'</li><li>'+src('https://www.facebook.com/tonkawaathletics/','Tonkawa Athletics On Facebook')+'</li><li>'+src('https://www.facebook.com/tonkawapublicschools/','Tonkawa Public Schools On Facebook')+'</li></ul></article>']),
+ privacy:()=>intro('BucsWeb','Privacy','How we use site analytics and community sponsorships.')+'<section class="card"><h2>Site Analytics</h2><p>We count aggregate page views and broad referral categories to understand which coverage readers find useful. Our analytics do not use advertising cookies, visitor IDs or fingerprinting, and do not store IP addresses, full referring URLs or search terms. Daily totals are retained for up to 90 days. Browsers that send Do Not Track or Global Privacy Control signals are excluded from collection. Essential site hosting and signed-in owner functions operate separately.</p><h2>Community Sponsorships</h2><p>Any sponsorships are manually selected, clearly labeled and not personalized. Sponsor links may lead to independent websites with their own privacy practices.</p><h2>Contact</h2><p>For questions, contact <a href="mailto:tonkawabucsweb@gmail.com">tonkawabucsweb@gmail.com</a>.</p></section>',
  notes};
  document.body.classList.toggle('homepage',key==='home');
  stopFront();
  document.querySelector('.album-viewer')?.close();
  v.innerHTML=(Object.hasOwn(views,key)?views[key]:notFound)();
+ insertCommunitySponsor(key,arg,st);
  loadGalleries(v,key==='story'?st?.id:'',key==='photos'?arg:'');
  refreshArticleOwnerUI();
+ trackPageView(key,arg,st);
  listenScores();
  if(v.querySelector('.front-feature'))initFront();
  document.title=(key==='sport'?(Object.hasOwn(sports,arg.split('/')[0])?sports[arg.split('/')[0]]:'Preview'):key==='story'?(st?.title||'Preview'):pageNames[key]||'Preview')+' | Tonkawa BucsWeb';

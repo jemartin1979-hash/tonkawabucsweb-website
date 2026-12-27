@@ -51,7 +51,7 @@ async function enter(result){
  owner=result;doc=await api('site');updateLiveIds();
  const selected=initialRoute.get('article'),incoming=initialRoute.get('section');
  if(selected){section='articles';sel=doc.data.articles.findIndex(a=>a.id===selected);}
- else if(incoming==='trash'||Object.hasOwn(tabs,incoming)){section=incoming;sel=-1;}
+ else if(['trash','analytics','sponsors'].includes(incoming)||Object.hasOwn(tabs,incoming)){section=incoming;sel=-1;}
  const found=!selected||sel>=0;render();
  if(selected&&found)app.querySelector('[name="title"]')?.focus();
  else if(!found)status('That article is not published. Check Recently Deleted if you removed it.',true);
@@ -70,6 +70,7 @@ function showAuth(session){
 }
 async function init(){try{const sess=await api('session');if(sess.signedIn)await enter(sess);else showAuth(sess);}catch(e){app.replaceChildren();status(e.message,true);button(app,'Try Again',init);}}
 function account(){
+ if(sponsorDirty&&!confirm('Leave without saving sponsor changes?'))return;sponsorDirty=false;
  makeForm('Account Settings',[
   ['email','Account Email','email',owner.email,'email'],
   ['current','Current Password','password','','current-password'],
@@ -189,6 +190,7 @@ function socialEditor(shell,row){
  refresh();
 }
 async function publish(){
+ if(sponsorDirty){status('Save or discard your sponsor changes before publishing site content.',true);return;}
  const article=section==='articles'?doc.data.articles[sel]:null;
  if(article&&(!article.date||!article.publishedTime))return status('Enter the publication date and Central time.',true);
  const choices=socialChoices();
@@ -704,12 +706,12 @@ function articleButtons(node,row){
  }
  show();
 }
-const sideGroups=[['Publishing',['articles','pages','media','trash']],['Scores & Schedules',['games','schoolBasketball','scores','brackets']],['Site Settings',['navigation','teams']],['Sport Archives',['football','softball','boysWrestling','girlsWrestling','boysCrossCountry','girlsCrossCountry']]];
+const sideGroups=[['Publishing',['articles','pages','media','trash']],['Scores & Schedules',['games','schoolBasketball','scores','brackets']],['Site Settings',['navigation','teams']],['Insights & Sponsorships',['analytics','sponsors']],['Sport Archives',['football','softball','boysWrestling','girlsWrestling','boysCrossCountry','girlsCrossCountry']]];
 function routeEditor(){
  const query=section==='articles'&&sel>=0&&doc.data.articles[sel]?'?article='+encodeURIComponent(doc.data.articles[sel].id):'?section='+encodeURIComponent(section);
  history.replaceState(null,'','/admin'+query);
 }
-function goPanel(id){section=id;sel=-1;status();render();routeEditor();}
+function goPanel(id){if(id===section&&section==='sponsors')return;if(section==='sponsors'&&sponsorDirty&&!confirm('Leave without saving sponsor changes?'))return;section=id;sel=-1;sponsorDirty=false;status();render();routeEditor();}
 async function moderateArticle(action,id,title){
  if(dirty){status('Publish or discard your open edits before deleting or restoring an article.',true);return;}
  const del=action==='delete-article';
@@ -725,10 +727,99 @@ function editorSidebar(layout){
  for(const [title,ids] of sideGroups){
   add(nav,'h3',title);
   for(const id of ids){
-   const label=id==='trash'?'Recently Deleted'+(doc.articleTrash?.length?' ('+doc.articleTrash.length+')':''):tabs[id][0];
+   const label=id==='trash'?'Recently Deleted'+(doc.articleTrash?.length?' ('+doc.articleTrash.length+')':''):id==='analytics'?'Website Analytics':id==='sponsors'?'Community Sponsors':tabs[id][0];
    const b=button(nav,label,()=>goPanel(id));if(id===section)b.setAttribute('aria-current','page');
   }
  }
+}
+const sourceNames={direct:'Direct / unknown referral',facebook:'Facebook',instagram:'Instagram',search:'Search engines',x:'X / Twitter','other-social':'Other social',other:'Other websites',internal:'Internal navigation'};
+const pageLabels={home:'Homepage',sports:'All Sports',schedule:'Schedules',scores:'Recent Scores',brackets:'Brackets',news:'News',athletes:'Athlete Spotlights',photos:'Photos & Media',community:'Community',archive:'Archives',about:'About',search:'Site Search',results:'Individual Results',dual:'Dual Results',page:'Custom Pages',privacy:'Privacy','other-pages':'Other Pages'};
+function analyticsPageName(path){
+ if(path.startsWith('story/'))return doc.data.articles.find(a=>a.id===path.slice(6))?.title||'Article: '+path.slice(6);
+ if(path.startsWith('sport/')){const [,sport,area]=path.split('/');return (doc.data.teams.find(t=>t.id===sport)?.name||sport)+(area?' · '+area:'');}
+ return pageLabels[path]||path;
+}
+const numberFormat=new Intl.NumberFormat('en-US');
+function analyticsTable(dst,title,headers,rows){
+ add(dst,'h3',title);if(!rows.length){add(dst,'p','No views recorded for this period.').className='muted';return}
+ const scroll=div(dst,'insight-table-scroll'),table=add(scroll,'table');table.className='insight-table';
+ const head=add(add(table,'thead'),'tr');for(const label of headers){const th=add(head,'th',label);th.scope='col';}
+ const body=add(table,'tbody');for(const row of rows){const tr=add(body,'tr');for(const [i,val] of row.entries())add(tr,'td',i===row.length-1&&typeof val==='number'?numberFormat.format(val):String(val));}
+}
+async function analyticsScreen(shell){
+ add(shell,'h2','Website Analytics');add(shell,'p','Daily page views, popular pages and broad traffic sources. These are aggregate view counts, not unique visitors. Collection starts with this update; owner sessions and privacy opt-outs are excluded.').className='muted';
+ const tools=div(shell,'toolbar'),range=field(tools,'analytics-range','Date Range','30','select',[['7','Last 7 Days'],['30','Last 30 Days'],['90','Last 90 Days']]);
+ const output=div(shell,'insight-content');let data=null;
+ function draw(){
+  if(!data||!shell.isConnected)return;
+  output.replaceChildren();
+  const count=Number(range.value),cut=new Date(data.asOf+'T12:00:00Z');cut.setUTCDate(cut.getUTCDate()-count+1);
+  const from=cut.toISOString().slice(0,10),dayRows=(data.days||[]).filter(d=>d.day>=from&&d.day<=data.asOf);
+  const pages={},sources={};let total=0;
+  for(const row of dayRows){total+=row.total||0;for(const [k,n] of Object.entries(row.pages||{}))pages[k]=(pages[k]||0)+n;for(const [k,n] of Object.entries(row.sources||{}))sources[k]=(sources[k]||0)+n}
+  const kpis=div(output,'insight-kpis');
+  for(const [title,value] of [['Page Views',total],['Site Entry Views',total-(sources.internal||0)],['Facebook Entry Views',sources.facebook||0]]){
+   const k=div(kpis,'insight-kpi');add(k,'span',title);add(k,'strong',numberFormat.format(value));
+  }
+  add(output,'p',from+' through '+data.asOf+' · Central time · Up to 90 days retained.').className='muted';
+  if(!total){add(output,'p','No page views have been recorded in this period yet. New public views will appear here after collection.');return}
+  const sorted=obj=>Object.entries(obj).sort((a,b)=>b[1]-a[1]);
+  analyticsTable(output,'Most Viewed Pages',['Page','Views'],sorted(pages).slice(0,25).map(([key,n])=>[analyticsPageName(key),n]));
+  analyticsTable(output,'Entry Sources',['Source','Entry Views'],sorted(sources).filter(([key])=>key!=='internal').map(([key,n])=>[sourceNames[key]||key,n]));
+  add(output,'p','Internal navigation: '+numberFormat.format(sources.internal||0)+' views. Direct / unknown includes referrals browsers do not share.').className='muted';
+  const byDay=new Map(dayRows.map(d=>[d.day,d.total]));const daily=[];
+  for(let i=0;i<count;i++){const day=new Date(data.asOf+'T12:00:00Z');day.setUTCDate(day.getUTCDate()-i);const key=day.toISOString().slice(0,10);daily.push([key,byDay.get(key)||0])}
+  analyticsTable(output,'Daily Views',['Date','Views'],daily);
+  if(dayRows.some(d=>d.total>=data.viewLimit))add(output,'p','Some days reached the protective collection limit; totals on those days may be understated.').className='muted';
+ }
+ range.onchange=draw;
+ async function refresh(){output.textContent='Loading analytics…';try{data=await api('analytics');draw()}catch(e){if(shell.isConnected)output.textContent=e.message}}
+ button(tools,'Refresh',refresh);await refresh();
+}
+const sponsorSlotNames={home:['Homepage','Below featured stories and the scoreboard'],article:['Article Pages','Below the article content'],sport:['Sport Overviews','At the end of sport overview pages; not on dedicated scores or schedules']};
+let sponsorDirty=false;
+async function sponsorScreen(shell){
+ add(shell,'h2','Community Sponsors');
+ add(shell,'p','Direct community sponsorships for local businesses and relevant regional sports businesses. No automated ad networks. Placements stay invisible until a named sponsor is enabled and within its optional dates.').className='muted';
+ const container=div(shell,'sponsor-editor');container.textContent='Loading placements…';
+ let saved;
+ try{saved=await api('sponsors')}catch(e){if(shell.isConnected)container.textContent=e.message;return}
+ if(!shell.isConnected)return;
+ container.replaceChildren();sponsorDirty=false;
+ const form=add(container,'form');const values=structuredClone(saved.placements),inputs={};
+ function renderState(key){
+  const v=values[key],ui=inputs[key],day=localDate();
+  ui.state.textContent=!v.enabled?'Hidden — disabled':!v.name.trim()?'Hidden — sponsor name required':v.start&&day<v.start?'Scheduled — hidden until '+v.start:v.end&&day>v.end?'Expired — hidden':'Enabled — public when saved';
+  ui.state.className='sponsor-state'+(v.enabled&&v.name.trim()&&(!v.start||day>=v.start)&&(!v.end||day<=v.end)?' active':'');
+  ui.previewName.textContent=v.name.trim()||'Sponsor name';
+  ui.previewMessage.textContent=v.message.trim();
+  ui.previewMessage.hidden=!v.message.trim();
+  ui.previewLink.hidden=!v.url.trim();
+ }
+ for(const [key,[title,where]] of Object.entries(sponsorSlotNames)){
+  const box=div(form,'sponsor-slot');add(box,'h3',title);add(box,'p',where).className='muted';
+  const state=add(box,'strong','');
+  const checkWrap=add(box,'label');checkWrap.className='sponsor-check';const enabled=add(checkWrap,'input');enabled.type='checkbox';enabled.checked=values[key].enabled;checkWrap.append(document.createTextNode(' Enable This Placement'));
+  const g=div(box,'grid');
+  const name=field(g,key+'-name','Sponsor / Business Name',values[key].name,'text',[],true);name.maxLength=100;
+  const message=field(g,key+'-message','Short Sponsor Message (Optional)',values[key].message,'text',[],true);message.maxLength=200;
+  const url=field(g,key+'-url','Sponsor Website (HTTPS, Optional)',values[key].url,'url',[],true);url.maxLength=500;
+  const start=field(g,key+'-start','Start Date (Optional)',values[key].start,'date'),end=field(g,key+'-end','End Date (Optional)',values[key].end,'date');
+  const preview=div(box,'sponsor-mini');add(preview,'small','Sponsored · Community Sponsor');const previewName=add(preview,'strong'),previewMessage=add(preview,'p'),previewLink=add(preview,'span','Visit Sponsor ›');previewLink.className='sponsor-preview-link';
+  inputs[key]={state,enabled,name,message,url,start,end,previewName,previewMessage,previewLink};
+  for(const [prop,el] of Object.entries({enabled,name,message,url,start,end}))el.addEventListener('input',()=>{values[key][prop]=prop==='enabled'?el.checked:el.value;sponsorDirty=true;renderState(key);});
+  renderState(key);
+ }
+ const actions=div(form,'toolbar'),save=add(actions,'button','Save Sponsor Placements');save.type='submit';
+ button(actions,'Reload / Discard Changes',()=>{if(sponsorDirty&&!confirm('Discard unsaved sponsor changes?'))return;sponsorDirty=false;render()});
+ form.onsubmit=async e=>{
+  e.preventDefault();status('');save.disabled=true;
+  try{
+   const current=await api('sponsors',{version:saved.version,placements:values});
+   saved=current;sponsorDirty=false;
+   if(shell.isConnected){status('Sponsor placements saved. Only enabled, named and currently scheduled sponsors are public.');render()}
+  }catch(err){status(err.message,true)}finally{save.disabled=false}
+ };
 }
 function trashScreen(shell){
  add(shell,'h2','Recently Deleted');
@@ -741,10 +832,10 @@ function render(){
  app.replaceChildren();const top=div(app,'toolbar');button(top,'Publish Changes',publish,'').id='publish';document.getElementById('publish').disabled=!dirty;
  button(top,'Export Content Backup',backup);
  button(top,'Account Settings',account);
- button(top,'Sign Out',async()=>{if(dirty&&!confirm('Unsaved changes will be lost. Sign out?'))return;try{await api('logout',{});doc=null;owner=null;dirty=false;sel=-1;init();status('Signed out.')}catch(e){status(e.message,true)}});
+ button(top,'Sign Out',async()=>{if((dirty||sponsorDirty)&&!confirm('Unsaved changes will be lost. Sign out?'))return;try{await api('logout',{});doc=null;owner=null;dirty=false;sponsorDirty=false;sel=-1;init();status('Signed out.')}catch(e){status(e.message,true)}});
  const tip=add(app,'p',dirty?'Unsaved changes. Future articles will appear at their scheduled Central time.':'Only published changes appear on the live website.');tip.className='muted';tip.id='editing-tip';
  const layout=div(app,'editor-layout');editorSidebar(layout);
- const shell=div(layout,'panel editor-main');if(section==='trash'){trashScreen(shell);return;}
+ const shell=div(layout,'panel editor-main');if(section==='trash'){trashScreen(shell);return;}if(section==='analytics'){analyticsScreen(shell);return;}if(section==='sponsors'){sponsorScreen(shell);return;}
  add(shell,'h2',tabs[section][0]);
  if(section==='articles'){
   const manager=add(shell,'details');add(manager,'summary','Manage approved tags');
@@ -796,5 +887,5 @@ function render(){
   else button(controls,section==='articles'?'Discard New Article':'Remove Entry',()=>{if(confirm('Remove “'+display(row)+'”? It will stay on the public site until you publish.')){rows.splice(sel,1);sel=Math.min(sel,rows.length-1);dirty=true;render();}},'danger');
  }else add(shell,'p','No entries here yet. Choose Add New to start.').className='empty';
 }
-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(dirty||sponsorDirty){e.preventDefault();e.returnValue='';}});
 init();
