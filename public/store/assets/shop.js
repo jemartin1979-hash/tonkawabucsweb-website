@@ -13,7 +13,7 @@ function entries(){return Object.entries(cart).map(([id,quantity])=>({id,quantit
 function change(id,q){if(!byId.has(id)||paymentLocked)return;checkoutGeneration++;if(q<=0)delete cart[id];else cart[id]=Math.min(q,20);save();renderCart();$('checkout-panel').hidden=true;$('shop-status').textContent='';}
 function renderProducts(){
  const root=$('products'), discRoot=$('disc-products');const ornamentRoot=$('ornament-products');ornamentRoot?.replaceChildren();root.replaceChildren();discRoot?.replaceChildren();const groups=listings(store);$('catalog-count').textContent=groups.filter(g=>g[0].category==='ornament').length+' styles · 6 choices each';
- if(!products.length){const empty=node('section','shop-empty');empty.append(node('h3','','No products available yet'),node('p','shop-muted','Our first products will appear here once the workshop collection is ready.'),Object.assign(node('a','btn primary','Contact Salt Fork Digital'),{href:'https://saltforkdigital.com/contact'}));root.append(empty);return;}
+ if(!products.length){const empty=node('section','shop-empty');empty.append(node('h3','','No products available yet'),node('p','shop-muted','Our first products will appear here once the workshop collection is ready.'));root.append(empty);return;}
  for(const variants of groups){
   let p=variants[0];const card=node('article','shop-card card'),photo=node('div','shop-product-photo'),img=node('div','shop-product-image'),measure=node('div','shop-dimensions'),details=node('div','shop-card-body');
   img.setAttribute('role','img');photo.append(img,measure);
